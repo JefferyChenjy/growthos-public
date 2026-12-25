@@ -1,0 +1,25 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "pricing without CTA": [
+        [
+          "/pricing",
+          "CONV-001"
+        ]
+      ],
+      "orphan review article": [
+        [
+          "/blog/reviews",
+          "TECH-012"
+        ]
+      ]
+    },
+    "partial": [],
+    "slow_ms": {}
+  }
+}

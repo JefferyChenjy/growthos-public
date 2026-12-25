@@ -1,0 +1,32 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "thin wheel course without start date": [
+        [
+          "/courses/wheel",
+          "CONT-006"
+        ]
+      ],
+      "broken enrolment link": [
+        [
+          "/courses/glaze",
+          "TECH-011",
+          "/enrol"
+        ],
+        [
+          "/enrol",
+          "TECH-003"
+        ]
+      ]
+    },
+    "partial": [
+      "enrol HTTP 404"
+    ],
+    "slow_ms": {}
+  }
+}

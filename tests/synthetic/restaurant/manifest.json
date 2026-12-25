@@ -1,0 +1,38 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "missing menu markup": [
+        [
+          "/menu/lunch",
+          "TECH-014"
+        ]
+      ],
+      "missing food photo alt": [
+        [
+          "/menu/lunch",
+          "CONT-005"
+        ]
+      ],
+      "broken reservation": [
+        [
+          "/",
+          "TECH-011",
+          "/booking"
+        ],
+        [
+          "/booking",
+          "TECH-003"
+        ]
+      ]
+    },
+    "partial": [
+      "booking HTTP 404"
+    ],
+    "slow_ms": {}
+  }
+}

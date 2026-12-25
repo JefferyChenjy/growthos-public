@@ -1,0 +1,31 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "thin loft listing": [
+        [
+          "/listings/loft",
+          "CONT-006"
+        ]
+      ],
+      "missing property photo alt": [
+        [
+          "/listings/loft",
+          "CONT-005"
+        ]
+      ],
+      "copied east area guide": [
+        [
+          "/areas/west",
+          "CONT-007"
+        ]
+      ]
+    },
+    "partial": [],
+    "slow_ms": {}
+  }
+}

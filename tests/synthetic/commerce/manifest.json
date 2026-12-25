@@ -1,0 +1,33 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "duplicate title": [["/", "CONT-002"], ["/products/linen", "CONT-002"]],
+      "duplicate description": [["/", "CONT-003"], ["/products/linen", "CONT-003"]],
+      "missing title": [["/collections", "CONT-001"]],
+      "missing description": [["/collections", "CONT-003"]],
+      "missing heading": [["/collections", "CONT-004"]],
+      "missing alt": [["/collections", "CONT-005"]],
+      "broken link": [["/", "TECH-011", "/gone"], ["/gone", "TECH-003"]],
+      "redirect chain": [["/", "TECH-011", "/old"], ["/old", "TECH-004"]],
+      "missing CTA": [["/", "CONV-001"]],
+      "weak CTA": [["/", "CONV-002"]],
+      "thin copy": [["/personalize", "CONT-006"]],
+      "missing canonical": [["/personalize", "TECH-007"]],
+      "wrong canonical": [["/products/linen", "TECH-007"]],
+      "orphan": [["/archive", "TECH-012"]],
+      "deep core page": [["/products/shipping-returns", "TECH-013"]]
+    },
+    "partial": [
+      "gone HTTP 404",
+      "hang page timeout"
+    ],
+    "slow_ms": {
+      "/slow": 3000
+    }
+  }
+}

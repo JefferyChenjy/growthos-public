@@ -1,0 +1,1226 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "pattern": "^a-[0-9]{3,}$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "priority_rank": {
+          "exclusiveMinimum": 0,
+          "title": "Priority Rank",
+          "type": "integer"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "why_it_matters": {
+          "minLength": 1,
+          "title": "Why It Matters",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "content",
+            "conversion",
+            "technical",
+            "geo_readiness"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "impact": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Impact",
+          "type": "string"
+        },
+        "effort": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Effort",
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "enum": [
+            "measured",
+            "inference",
+            "relative",
+            "estimate"
+          ],
+          "title": "Evidence Grade",
+          "type": "string"
+        },
+        "ranking_rationale": {
+          "minLength": 1,
+          "title": "Ranking Rationale",
+          "type": "string"
+        },
+        "finding_ids": {
+          "items": {
+            "pattern": "^f-[0-9]{4,}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Finding Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "pattern": "^e-[0-9]{4,}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "steps": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        },
+        "verification": {
+          "minLength": 1,
+          "title": "Verification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action_id",
+        "priority_rank",
+        "title",
+        "why_it_matters",
+        "category",
+        "impact",
+        "effort",
+        "confidence",
+        "evidence_grade",
+        "ranking_rationale",
+        "finding_ids",
+        "evidence_ids",
+        "steps",
+        "verification"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "default": "crawler",
+          "enum": [
+            "user",
+            "crawler",
+            "ai"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "enum": [
+            "measured",
+            "inference",
+            "relative",
+            "estimate"
+          ],
+          "title": "Evidence Grade",
+          "type": "string"
+        },
+        "source_urls": {
+          "items": {
+            "format": "uri",
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Urls",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "pattern": "^e-[0-9]{4,}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "evidence_grade",
+        "source_urls",
+        "evidence_ids"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Conversion": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ids": {
+          "items": {
+            "pattern": "^e-[0-9]{4,}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "type": {
+          "enum": [
+            "quote_form",
+            "call",
+            "whatsapp",
+            "email",
+            "buy",
+            "book",
+            "visit",
+            "other"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "enum": [
+            "measured",
+            "inference",
+            "relative",
+            "estimate"
+          ],
+          "title": "Evidence Grade",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_ids",
+        "type",
+        "label",
+        "url",
+        "evidence_grade"
+      ],
+      "title": "Conversion",
+      "type": "object"
+    },
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "in_sitemap_crawled": {
+          "minimum": 0,
+          "title": "In Sitemap Crawled",
+          "type": "integer"
+        },
+        "in_sitemap_not_crawled": {
+          "minimum": 0,
+          "title": "In Sitemap Not Crawled",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "in_sitemap_crawled",
+        "in_sitemap_not_crawled"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "Crawl": {
+      "additionalProperties": false,
+      "properties": {
+        "pages_crawled": {
+          "minimum": 0,
+          "title": "Pages Crawled",
+          "type": "integer"
+        },
+        "pages_discovered": {
+          "minimum": 0,
+          "title": "Pages Discovered",
+          "type": "integer"
+        },
+        "max_pages": {
+          "exclusiveMinimum": 0,
+          "title": "Max Pages",
+          "type": "integer"
+        },
+        "max_depth": {
+          "minimum": 0,
+          "title": "Max Depth",
+          "type": "integer"
+        },
+        "limits_hit": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limits Hit",
+          "type": "array"
+        },
+        "robots_txt_found": {
+          "title": "Robots Txt Found",
+          "type": "boolean"
+        },
+        "sitemaps_found": {
+          "items": {
+            "format": "uri",
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Sitemaps Found",
+          "type": "array"
+        },
+        "duration_seconds": {
+          "minimum": 0,
+          "title": "Duration Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pages_crawled",
+        "pages_discovered",
+        "max_pages",
+        "max_depth",
+        "limits_hit",
+        "robots_txt_found",
+        "sitemaps_found",
+        "duration_seconds"
+      ],
+      "title": "Crawl",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^e-[0-9]{4,}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "observed": {
+          "minLength": 1,
+          "title": "Observed",
+          "type": "string"
+        },
+        "expected": {
+          "minLength": 1,
+          "title": "Expected",
+          "type": "string"
+        },
+        "selector": {
+          "minLength": 1,
+          "title": "Selector",
+          "type": "string"
+        },
+        "fetched_at": {
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "status_code": {
+          "maximum": 599,
+          "minimum": 100,
+          "title": "Status Code",
+          "type": "integer"
+        },
+        "content_hash": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "enum": [
+            "measured",
+            "inference",
+            "relative",
+            "estimate"
+          ],
+          "title": "Evidence Grade",
+          "type": "string"
+        },
+        "provenance": {
+          "enum": [
+            "crawler",
+            "lighthouse",
+            "user_config",
+            "ai_inference",
+            "gsc",
+            "ga4"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "url",
+        "observed",
+        "expected",
+        "selector",
+        "fetched_at",
+        "status_code",
+        "content_hash",
+        "evidence_grade",
+        "provenance"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": {
+          "pattern": "^f-[0-9]{4,}$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "rule_id": {
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "content",
+            "conversion",
+            "technical",
+            "geo_readiness"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "affected_urls": {
+          "items": {
+            "format": "uri",
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Affected Urls",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Evidence"
+              },
+              {
+                "$ref": "#/$defs/MeasurementEvidence"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "finding_id",
+        "rule_id",
+        "category",
+        "severity",
+        "title",
+        "affected_urls",
+        "evidence"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "Large": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "url",
+        "bytes"
+      ],
+      "title": "Large",
+      "type": "object"
+    },
+    "Measurement": {
+      "additionalProperties": false,
+      "properties": {
+        "measurement_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measurement Id"
+        },
+        "source": {
+          "enum": [
+            "gsc",
+            "ga4"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "property": {
+          "minLength": 1,
+          "title": "Property",
+          "type": "string"
+        },
+        "dataset": {
+          "minLength": 1,
+          "title": "Dataset",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "const": "measured",
+          "default": "measured",
+          "title": "Evidence Grade",
+          "type": "string"
+        },
+        "start_date": {
+          "minLength": 1,
+          "title": "Start Date",
+          "type": "string"
+        },
+        "end_date": {
+          "minLength": 1,
+          "title": "End Date",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "minItems": 1,
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "property",
+        "dataset",
+        "start_date",
+        "end_date",
+        "retrieved_at",
+        "rows"
+      ],
+      "title": "Measurement",
+      "type": "object"
+    },
+    "MeasurementEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^e-[0-9]{4,}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "measurement_id": {
+          "minLength": 1,
+          "title": "Measurement Id",
+          "type": "string"
+        },
+        "row_index": {
+          "minimum": 0,
+          "title": "Row Index",
+          "type": "integer"
+        },
+        "provenance": {
+          "enum": [
+            "gsc",
+            "ga4"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "const": "measured",
+          "default": "measured",
+          "title": "Evidence Grade",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "measurement_id",
+        "row_index",
+        "provenance"
+      ],
+      "title": "MeasurementEvidence",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "properties": {
+        "token_usage": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": {},
+          "title": "Token Usage",
+          "type": "object"
+        },
+        "tool": {
+          "const": "growthos",
+          "default": "growthos",
+          "title": "Tool",
+          "type": "string"
+        },
+        "tool_version": {
+          "minLength": 1,
+          "title": "Tool Version",
+          "type": "string"
+        },
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "start_url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Start Url",
+          "type": "string"
+        },
+        "final_url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Final Url",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/Mode"
+        },
+        "crawl": {
+          "$ref": "#/$defs/Crawl"
+        },
+        "ai_dropped_claims": {
+          "minimum": 0,
+          "title": "Ai Dropped Claims",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tool_version",
+        "generated_at",
+        "start_url",
+        "final_url",
+        "mode",
+        "crawl",
+        "ai_dropped_claims"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Mode": {
+      "additionalProperties": false,
+      "properties": {
+        "ai_enabled": {
+          "title": "Ai Enabled",
+          "type": "boolean"
+        },
+        "ai_status": {
+          "enum": [
+            "ok",
+            "failed",
+            "disabled",
+            "not_configured"
+          ],
+          "title": "Ai Status",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "lighthouse_enabled": {
+          "default": false,
+          "title": "Lighthouse Enabled",
+          "type": "boolean"
+        },
+        "respect_robots": {
+          "default": true,
+          "title": "Respect Robots",
+          "type": "boolean"
+        },
+        "partial": {
+          "title": "Partial",
+          "type": "boolean"
+        },
+        "partial_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Partial Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ai_enabled",
+        "ai_status",
+        "partial",
+        "partial_reasons"
+      ],
+      "title": "Mode",
+      "type": "object"
+    },
+    "Overview": {
+      "additionalProperties": false,
+      "properties": {
+        "status_distribution": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Status Distribution",
+          "type": "object"
+        },
+        "sitemap_url_count": {
+          "minimum": 0,
+          "title": "Sitemap Url Count",
+          "type": "integer"
+        },
+        "sitemap_coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "depth_distribution": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Depth Distribution",
+          "type": "object"
+        },
+        "slowest_pages": {
+          "items": {
+            "$ref": "#/$defs/Slow"
+          },
+          "title": "Slowest Pages",
+          "type": "array"
+        },
+        "largest_pages": {
+          "items": {
+            "$ref": "#/$defs/Large"
+          },
+          "title": "Largest Pages",
+          "type": "array"
+        },
+        "js_rendering_suspected_urls": {
+          "items": {
+            "format": "uri",
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Js Rendering Suspected Urls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status_distribution",
+        "sitemap_url_count",
+        "sitemap_coverage",
+        "depth_distribution",
+        "slowest_pages",
+        "largest_pages",
+        "js_rendering_suspected_urls"
+      ],
+      "title": "Overview",
+      "type": "object"
+    },
+    "Page": {
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "final": {
+          "title": "Final",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "integer"
+        },
+        "fetched_at": {
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "content_hash": {
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "response_ms": {
+          "title": "Response Ms",
+          "type": "integer"
+        },
+        "depth": {
+          "title": "Depth",
+          "type": "integer"
+        },
+        "chain": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Chain",
+          "type": "array"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "expiry": {
+          "default": "",
+          "title": "Expiry",
+          "type": "string"
+        },
+        "extraction_warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Extraction Warnings",
+          "type": "array"
+        },
+        "html": {
+          "default": false,
+          "title": "Html",
+          "type": "boolean"
+        },
+        "fields": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "Fields",
+          "type": "object"
+        },
+        "links": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Links",
+          "type": "array"
+        },
+        "js_rendering_suspected": {
+          "default": false,
+          "title": "Js Rendering Suspected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "url",
+        "final",
+        "status",
+        "fetched_at",
+        "content_hash",
+        "headers",
+        "size",
+        "response_ms",
+        "depth"
+      ],
+      "title": "Page",
+      "type": "object"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "opportunities": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Opportunities",
+          "type": "array"
+        },
+        "business_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "offering": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target_audience": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "geography": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Claim"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "languages": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Languages",
+          "type": "array"
+        },
+        "conversion_actions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Conversion"
+          },
+          "title": "Conversion Actions",
+          "type": "array"
+        },
+        "trust_signals": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Trust"
+          },
+          "title": "Trust Signals",
+          "type": "array"
+        }
+      },
+      "title": "Profile",
+      "type": "object"
+    },
+    "Slow": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "response_ms": {
+          "minimum": 0,
+          "title": "Response Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "url",
+        "response_ms"
+      ],
+      "title": "Slow",
+      "type": "object"
+    },
+    "Trust": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ids": {
+          "items": {
+            "pattern": "^e-[0-9]{4,}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "type": {
+          "enum": [
+            "about_page",
+            "reviews",
+            "policies",
+            "address",
+            "certifications",
+            "other"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "present": {
+          "title": "Present",
+          "type": "boolean"
+        },
+        "url": {
+          "format": "uri",
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "evidence_grade": {
+          "enum": [
+            "measured",
+            "inference",
+            "relative",
+            "estimate"
+          ],
+          "title": "Evidence Grade",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_ids",
+        "type",
+        "present",
+        "url",
+        "evidence_grade"
+      ],
+      "title": "Trust",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "measurements": {
+      "items": {
+        "$ref": "#/$defs/Measurement"
+      },
+      "title": "Measurements",
+      "type": "array"
+    },
+    "sitemap_pages": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sitemap Pages",
+      "type": "array"
+    },
+    "records": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Page"
+      },
+      "title": "Records",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "business_profile": {
+      "$ref": "#/$defs/Profile"
+    },
+    "site_overview": {
+      "$ref": "#/$defs/Overview"
+    },
+    "page_evidence": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Page Evidence",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "action_plan": {
+      "items": {
+        "$ref": "#/$defs/Action"
+      },
+      "title": "Action Plan",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "no_evidence_areas": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "No Evidence Areas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "meta",
+    "business_profile",
+    "site_overview",
+    "findings",
+    "action_plan",
+    "limitations",
+    "no_evidence_areas"
+  ],
+  "title": "Report",
+  "type": "object"
+}

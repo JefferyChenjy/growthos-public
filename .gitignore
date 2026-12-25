@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.db
+reports/
+
+growthos-reports/
+growthos.toml
+dist/
+
+client_secret*.json
+service-account*.json
+token.json
+docs/validation/live-*.json

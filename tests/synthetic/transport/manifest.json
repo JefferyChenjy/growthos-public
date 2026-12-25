@@ -1,0 +1,33 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "duplicate title": [["/", "CONT-002"], ["/areas/port", "CONT-002"]],
+      "duplicate description": [["/", "CONT-003"], ["/areas/port", "CONT-003"]],
+      "missing title": [["/areas/north", "CONT-001"]],
+      "missing description": [["/areas/north", "CONT-003"]],
+      "missing heading": [["/areas/north", "CONT-004"]],
+      "missing alt": [["/areas/north", "CONT-005"]],
+      "broken link": [["/", "TECH-011", "/gone"], ["/gone", "TECH-003"]],
+      "redirect chain": [["/", "TECH-011", "/old"], ["/old", "TECH-004"]],
+      "missing CTA": [["/", "CONV-001"]],
+      "weak CTA": [["/", "CONV-002"]],
+      "thin copy": [["/fleet", "CONT-006"]],
+      "missing canonical": [["/fleet", "TECH-007"]],
+      "wrong canonical": [["/areas/port", "TECH-007"]],
+      "orphan": [["/archive", "TECH-012"]],
+      "deep core page": [["/quote", "TECH-013"]]
+    },
+    "partial": [
+      "gone HTTP 404",
+      "hang page timeout"
+    ],
+    "slow_ms": {
+      "/slow": 3000
+    }
+  }
+}

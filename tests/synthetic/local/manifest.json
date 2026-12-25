@@ -1,0 +1,33 @@
+{
+  "clean": {
+    "defects": {},
+    "partial": [],
+    "slow_ms": {}
+  },
+  "broken": {
+    "defects": {
+      "duplicate title": [["/", "CONT-002"], ["/locations/west", "CONT-002"]],
+      "duplicate description": [["/", "CONT-003"], ["/locations/west", "CONT-003"]],
+      "missing title": [["/locations/east", "CONT-001"]],
+      "missing description": [["/locations/east", "CONT-003"]],
+      "missing heading": [["/locations/east", "CONT-004"]],
+      "missing alt": [["/locations/east", "CONT-005"]],
+      "broken link": [["/", "TECH-011", "/gone"], ["/gone", "TECH-003"]],
+      "redirect chain": [["/", "TECH-011", "/old"], ["/old", "TECH-004"]],
+      "missing CTA": [["/", "CONV-001"]],
+      "weak CTA": [["/", "CONV-002"]],
+      "thin copy": [["/reviews", "CONT-006"]],
+      "missing canonical": [["/reviews", "TECH-007"]],
+      "wrong canonical": [["/locations/west", "TECH-007"]],
+      "orphan": [["/archive", "TECH-012"]],
+      "deep core page": [["/booking", "TECH-013"]]
+    },
+    "partial": [
+      "gone HTTP 404",
+      "hang page timeout"
+    ],
+    "slow_ms": {
+      "/slow": 3000
+    }
+  }
+}

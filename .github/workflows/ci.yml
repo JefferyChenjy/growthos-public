@@ -1,0 +1,35 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run --offline --locked ruff check src tests scripts
+      - run: uv run --offline --locked pytest -q
+      - name: Check runtime inventory and licenses
+        run: |
+          uv export --locked --no-dev --format cyclonedx1.5 > /tmp/runtime.json
+          inventory() { jq -r '.components[] | [.name,.version] | @tsv' "$1" | sort; }
+          diff -u <(inventory docs/validation/sbom.json) <(inventory /tmp/runtime.json)
+          uv run --offline --locked python scripts/licenses.py
+      - name: Build and smoke-test the wheel
+        run: |
+          uv build
+          uv pip install --no-deps --reinstall dist/*.whl
+          .venv/bin/growthos rules list
