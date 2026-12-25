@@ -62,7 +62,7 @@ class Crawl:
         depth: int = 3,
         timeout: float = 120,
         respect: bool = True,
-        user_agent: str = "GrowthOS/0.1 (+https://github.com/JefferyChenjy/growthos-public)",
+        user_agent: str = "GrowthOS/0.2 (+https://github.com/JefferyChenjy/growthos-public)",
         transport=None,
         clock=time,
         proxy: str | None = None,

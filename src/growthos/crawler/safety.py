@@ -55,7 +55,7 @@ def pin(url: httpx.URL, *, proxied: bool = False) -> httpx.Request:
         url if proxied else url.copy_with(host=str(addresses[0])),
         headers={
             "Host": url.netloc.decode(),
-            "User-Agent": "GrowthOS/0.1 (+https://github.com/JefferyChenjy/growthos-public)",
+            "User-Agent": "GrowthOS/0.2 (+https://github.com/JefferyChenjy/growthos-public)",
             "Accept-Encoding": "identity",
         },
         extensions={

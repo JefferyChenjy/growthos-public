@@ -18,13 +18,14 @@ from .store import save
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="growthos")
-    p.add_argument("--version", action="version", version="growthos 0.1.0")
+    p.add_argument("--version", action="version", version="growthos 0.2.0")
     commands = p.add_subparsers(dest="cmd", required=True)
     for name, verb in [("config", "check"), ("mcp", "serve")]:
         commands.add_parser(name).add_argument("verb", choices=[verb])
     r = commands.add_parser("rules").add_subparsers(dest="verb", required=True)
     r.add_parser("list")
     r.add_parser("explain").add_argument("id", choices=RULES)
+    commands.add_parser("dashboard").add_argument("--port", type=int, default=8765)
     a = commands.add_parser("audit")
     commands.add_parser("google-login").add_argument("client", type=Path)
     commands.add_parser("google-properties").add_argument(
@@ -114,6 +115,13 @@ def main(argv: list[str] | None = None) -> int:
         server.run(transport="stdio")
         return 0
     try:
+        if args.cmd == "dashboard":
+            from .dashboard import serve
+
+            if not 0 <= args.port <= 65535:
+                raise ValueError()
+            serve(args.port)
+            return 0
         if args.cmd == "config":
             check(load().ai)
             print("Configuration valid")

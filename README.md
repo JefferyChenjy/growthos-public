@@ -5,7 +5,7 @@ conversion findings into a prioritized plan. Inspect the observed page
 evidence, decide which changes to make, then rerun the audit to verify them.
 The CLI works locally without a model or Google account.
 
-**0.1.0 release candidate** · Python 3.11+ · Linux recommended.
+**0.2.0 release candidate** · Python 3.11+ · Linux recommended.
 Live Google integration and local model quality are **UNVERIFIED**.
 Windows distribution is blocked by a dependency license review.
 Static HTML can miss JavaScript-rendered content. Check partial crawl
@@ -25,6 +25,18 @@ uv run --locked growthos rules explain TECH-011
 ```
 
 For the standalone commands below, install from source with `uv tool install .`.
+
+## Local dashboard
+
+Run `uv run --locked growthos dashboard` from this checkout or
+`growthos dashboard` after installation. Open the printed URL
+(default [127.0.0.1:8765](http://127.0.0.1:8765/)). Enter a public site,
+choose a page limit and select **Run audit**. AI starts off.
+Use **Past audits** to reopen reports and download JSON or Markdown.
+Use **Rules** to explore all 35 checks. Press Ctrl+C to stop.
+
+The dashboard has no login. Keep it on a trusted machine and never forward
+the port. See [Dashboard usage and security](docs/dashboard.md).
 
 ### Sample report excerpt (synthetic, abridged)
 

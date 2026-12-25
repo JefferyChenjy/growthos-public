@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Added `growthos dashboard` for running audits, browsing local history,
+  reviewing evidence, downloading JSON and Markdown, and exploring 35 rules.
+- Grouped report findings by category and ordered them by severity.
+
 ## 0.1.0 (unreleased)
 
 - Audit public pages with a bounded crawler, robots handling and optional trusted proxy.

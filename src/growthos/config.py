@@ -60,7 +60,7 @@ class Options(Model):
     timeout: int = Field(120, gt=0)
     respect_robots: bool = True
     user_agent: str = Field(
-        "GrowthOS/0.1 (+https://github.com/JefferyChenjy/growthos-public)",
+        "GrowthOS/0.2 (+https://github.com/JefferyChenjy/growthos-public)",
         pattern=r"^[A-Za-z][ -~]+$",
     )
 

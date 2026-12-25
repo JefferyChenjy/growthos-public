@@ -15,11 +15,19 @@ def md(text: str) -> str:
 
 
 def render(report: Report) -> tuple[str, str]:
-    html = [
+    body, markdown = render_body(report)
+    return (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GrowthOS audit</title><style>'
         + STYLE
         + "</style><body><main>"
-    ]
+        + body
+        + "</main></body></html>",
+        markdown,
+    )
+
+
+def render_body(report: Report) -> tuple[str, str]:
+    html = []
     lines = []
 
     def block(text, tag="p"):
@@ -51,7 +59,7 @@ def render(report: Report) -> tuple[str, str]:
     )
     block(
         f"We checked {m.crawl.pages_crawled} pages. We found {len(report.findings)} groups of issues to review in that sample. Start with the highest ranked actions. "
-        + report.limitations[0]
+        + next(iter(report.limitations), "")
     )
     if mode.partial:
         block("Partial audit. " + " · ".join(mode.partial_reasons))
@@ -145,6 +153,8 @@ def render(report: Report) -> tuple[str, str]:
             for f in report.findings
             if f.category == category and not f.rule_id.startswith("DATA-")
         ]
+        severity_order = ("critical", "high", "medium", "low", "info")
+        group.sort(key=lambda f: severity_order.index(f.severity))
         table(
             ["Rule", "Severity", "Finding"],
             [(f.rule_id, f.severity, f.title) for f in group],
@@ -153,7 +163,7 @@ def render(report: Report) -> tuple[str, str]:
             html.append(
                 f'<strong class="{f.severity}">{f.severity.upper()} · {escape(f.rule_id)} · {escape(f.title)}</strong>'
             )
-            lines.append(f.rule_id)
+            lines.append(md(f.rule_id))
             details(f.evidence)
     block("Site overview", "h2")
     for k, v in o.model_dump(mode="json").items():
@@ -198,4 +208,4 @@ def render(report: Report) -> tuple[str, str]:
             block(" · ".join(f"{key} = {value}" for key, value in row.items()))
         html.append("</details>")
     block("No evidence for " + ", ".join(report.no_evidence_areas).replace("_", " "))
-    return "\n".join(html) + "</main></body></html>", "\n".join(lines)
+    return "\n".join(html), "\n".join(lines)

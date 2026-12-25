@@ -97,6 +97,12 @@ def test_enrich_rank_and_cite(site, measurements, monkeypatch):
     )
     for output in render(r):
         assert "<bike>" not in output
+        assert (
+            "DATA-"
+            not in unescape(output)
+            .split("Findings by category")[1]
+            .split("Site overview")[0]
+        )
         section = (
             unescape(output).split("Data findings")[1].split("Findings by category")[0]
         )
