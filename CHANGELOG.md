@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- Audit public pages with a bounded crawler, robots handling and optional trusted proxy.
+- Review technical SEO, content, conversion and AI crawler readiness checks with
+  evidence and prioritized actions in JSON, offline HTML and Markdown.
+- Save reports locally in SQLite and access audits and rules via CLI or MCP stdio.
+- Optionally add cited model analysis or read-only Search Console and GA4 measurements.
+- Reproduce rule checks across seven synthetic markets.
+
+Live Google and local model validation remain open. Windows distribution is blocked.
