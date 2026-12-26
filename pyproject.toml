@@ -1,6 +1,6 @@
 [project]
 name = "growthos"
-version = "0.3.1"
+version = "0.4.0"
 description = "Local-first website audits with evidence-backed SEO, content and conversion recommendations"
 readme = "README.md"
 license = "Apache-2.0"

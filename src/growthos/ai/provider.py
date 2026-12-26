@@ -3,7 +3,7 @@ import os
 import time
 import httpx
 from ..config import AI
-from ..report.model import Report
+from ..report.model import Report, Model, EID
 from ..crawler.page import INJECTION
 from .validate import Draft, apply_result
 
@@ -100,3 +100,38 @@ def analyze(r: Report, ai: AI, deadline: float, transport=None) -> Report:
                 time.sleep(min(0.2, max(0, deadline - time.monotonic())))
     r.limitations.append("AI unavailable · " + reason)
     return apply_result(r, None)
+
+
+class Followup(Model):
+    evidence_id: EID
+
+
+def select_followup(ai: AI, candidates: dict[str, str]) -> str:
+    """The model can select one existing citation, never supply visible prose."""
+    if not ai.model or not ai.base_url or not candidates:
+        return ""
+    try:
+        with httpx.Client(trust_env=False, timeout=15) as client:
+            response = client.post(
+                ai.base_url.rstrip("/") + "/chat/completions",
+                headers=headers(ai),
+                json=dict(
+                    model=ai.model,
+                    messages=[
+                        dict(
+                            role="system",
+                            content="Choose one evidence ID for a merchant verification follow-up. Return only a JSON object with key evidence_id from these options.",
+                        ),
+                        dict(role="user", content=json.dumps(candidates)),
+                    ],
+                    response_format={"type": "json_object"},
+                    stream=False,
+                ),
+            )
+            raw = response.raise_for_status().json()["choices"][0]["message"]["content"]
+            choice = Followup.model_validate_json(raw)
+            if choice.evidence_id in candidates:
+                return choice.evidence_id
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+        pass
+    return ""

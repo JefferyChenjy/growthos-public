@@ -5,7 +5,7 @@ conversion findings into a prioritized plan. Inspect the observed page
 evidence, decide which changes to make, then rerun the audit to verify them.
 The CLI works locally without a model or Google account.
 
-**0.3.1 release candidate** · Python 3.11+ · Linux recommended.
+**0.4.0 release candidate** · Python 3.11+ · Linux recommended.
 Live Google integration and local model quality are **UNVERIFIED**.
 Windows distribution is blocked by a dependency license review.
 Static HTML can miss JavaScript-rendered content. Check partial crawl
@@ -30,8 +30,11 @@ For the standalone commands below, install from source with `uv tool install .`.
 
 Run `uv run --locked growthos dashboard` from this checkout or
 `growthos dashboard` after installation. Open the printed URL
-(default [127.0.0.1:8765](http://127.0.0.1:8765/)). Enter a public site,
-choose a page limit and select **Run audit**. AI starts off.
+(default [127.0.0.1:8765](http://127.0.0.1:8765/)). Choose English or 中文 and
+enter a public store URL. The guide asks four rounds of five questions.
+Skip any answer except the URL. The report updates after each round.
+Reopen a saved review to edit answers or export Markdown and JSON.
+Select **Advanced** for the original form, page limit and optional AI analysis.
 Use **Past audits** to reopen reports and download JSON or Markdown.
 Use **Rules** to explore all 35 checks. Press Ctrl+C to stop.
 
@@ -39,8 +42,7 @@ The dashboard has no login. Keep it on a trusted machine and never forward
 the port. See [Dashboard usage and security](docs/dashboard.md).
 
 Select **Connect Google** in the dashboard to set up read-only Search Console
-and GA4, choose default properties and review **Include Google data** before
-a crawl. Real consent and API access are **UNVERIFIED** pending Founder
+and GA4, choose default properties and review **Include Google data** in round two. Real consent and API access are **UNVERIFIED** pending Founder
 testing. See [Google setup and privacy](docs/google.md).
 
 ### Sample report excerpt (synthetic, abridged)

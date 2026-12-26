@@ -18,7 +18,7 @@ from .store import save
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="growthos")
-    p.add_argument("--version", action="version", version="growthos 0.3.1")
+    p.add_argument("--version", action="version", version="growthos 0.4.0")
     commands = p.add_subparsers(dest="cmd", required=True)
     for name, verb in [("config", "check"), ("mcp", "serve")]:
         commands.add_parser(name).add_argument("verb", choices=[verb])

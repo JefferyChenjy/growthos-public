@@ -269,7 +269,7 @@ def build(c: Crawl, business: dict | None = None, disabled: bool = False) -> Rep
         duration_seconds=c.duration,
     )
     meta = dict(
-        tool_version="0.3.1",
+        tool_version="0.4.0",
         generated_at=datetime.now(UTC),
         start_url=home.url,
         final_url=home.final,

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Added an English and Chinese guided merchant review with four rounds,
+  a live evidence report, editable local sessions and Markdown/JSON export.
+- Added optional Google measurements and a constrained AI follow-up.
+  Merchant priorities reorder up to three existing actions.
+- Kept the original audit form and history under Advanced.
+
+
 ## 0.3.1 (unreleased)
 
 - Fixed dashboard submissions when browsers send a null Origin or append

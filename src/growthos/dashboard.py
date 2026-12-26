@@ -4,14 +4,16 @@ import os
 import re
 import secrets
 import sys
-from threading import Lock
+from threading import Lock, Thread
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
 import httpx
 
-from . import store, wizard
+from . import store, wizard, guide
+from .interview import Session, sessions
+from .ai.provider import select_followup
 from .connectors import api
 from .config import Config, Options, load
 from .data_rules import DATA_RULES
@@ -109,6 +111,8 @@ class Dashboard(ThreadingHTTPServer):
     def __init__(self, port: int, config: Config):
         self.config = config
         self.audit_lock = Lock()
+        self.session_lock = Lock()
+        self.running = ""
         self.google_lock = Lock()
         self.token = secrets.token_urlsafe(32)
         super().__init__((HOST, port), Handler)
@@ -116,6 +120,59 @@ class Dashboard(ThreadingHTTPServer):
             f"{HOST}:{self.server_port}" if self.server_port != 80 else HOST
         )
         self.flow = wizard.Flow(self.authority)
+
+
+def run_round(
+    server: Dashboard, config: Config, s: Session, google: str, ai: bool
+) -> None:
+    """Publish each completed round atomically. No provider exceptions reach the browser."""
+    n = s.pending
+    try:
+        if n == 1:
+            config.crawl.respect_robots = True
+            config.business = {}
+            report = audit(s.answer(0), config, disabled=True)
+            s.base = s.report = store.save(config.data_dir, report)
+        elif n == 2 and google:
+            with server.google_lock:
+                saved = wizard.settings()
+                if (
+                    not saved
+                    or google != saved.revision
+                    or not saved.defaults.matches(s.answer(0))
+                ):
+                    raise ValueError()
+                report = store.read_report(config.data_dir, s.base)
+                api.enrich(report, saved.defaults.queries(), config.data_rules)
+                s.report = store.save(config.data_dir, report)
+        elif n == 4 and ai:
+            report = store.read_report(config.data_dir, s.report)
+            rules = {f.finding_id: f.rule_id for f in report.findings}
+            candidates = {
+                a.evidence_ids[0]: rules[a.finding_ids[0]] for a in s.rank(report)
+            }
+            try:
+                s.followup = select_followup(config.ai, candidates)
+            except Exception:
+                # Provider failure must never prevent the deterministic plan.
+                s.followup = ""
+            if not s.followup:
+                s.error = "No supported AI follow-up. Your rules-only plan is ready.|没有可验证的 AI 追问，规则行动计划已生成。"
+        s.completed = n
+    except Exception:
+        s.error = (
+            "Could not check this site. Check the public URL and retry.|无法检查网站，请核对公开网址后重试。"
+            if n == 1
+            else "Could not finish. Check settings or retry without optional data.|未能完成，请检查设置或取消可选数据后重试。"
+        )
+    finally:
+        s.pending = 0
+        with server.session_lock:
+            try:
+                s.save(config.data_dir)
+            finally:
+                server.running = ""
+                server.audit_lock.release()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -139,10 +196,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def respond(self, body: str, status: int = 200, ext: str = "") -> None:
         if not ext:
-            body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+            refresh = (
+                '<meta http-equiv="refresh" content="2">'
+                if getattr(self, "refresh", False)
+                else ""
+            )
+            body = f"""<!doctype html><html lang="{getattr(self, "language", "en")}"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>GrowthOS · {EN["home"]}</title><style>{CSS}</style>
-            <body><nav><strong>GrowthOS</strong><a href="/">{EN["home"]}</a>
+            {refresh}<title>GrowthOS · {EN["home"]}</title><style>{CSS}{guide.CSS}</style>
+            <body><nav><strong>GrowthOS</strong><a href="/">Guide · 引导</a><a href="/advanced">Advanced · 高级</a>
             <a href="/google">Connect Google</a><a href="/rules">{EN["rules"]}</a></nav><main>{body}</main></body></html>"""
         data = body.encode()
         self.send_response(status)
@@ -174,10 +236,100 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.respond(EN["error"], 500)
 
+    def guide_get(self, match: re.Match) -> None:
+        key, lang, edit, ext = match.groups()
+        self.language = lang
+        directory = self.server.config.data_dir
+        s = Session(lang=lang)
+        if key:
+            with self.server.session_lock:
+                found = sessions(directory, key)
+                if not found:
+                    return self.respond(EN["missing"], 404)
+                s = found[0]
+                s.lang = lang
+                if s.pending and s.key != self.server.running:
+                    s.pending = 0
+                    s.error = "Review interrupted. Submit this round again.|分析中断，请再次提交本轮。"
+        if ext:
+            if not key:
+                return self.respond(EN["missing"], 404)
+            r = store.read_report(directory, s.report) if s.report else None
+            return self.respond(guide.export(s, r, ext), ext=ext)
+        if edit and int(edit) > s.completed + 1:
+            return self.respond(EN["missing"], 404)
+        self.refresh = bool(s.pending)
+        self.respond(guide.page(directory, self.server.token, s, int(edit or 0)))
+
+    def guide_post(self, match: re.Match, form: dict, config: Config) -> None:
+        key, lang, step = match.groups()
+        n = int(step)
+        if not self.server.audit_lock.acquire(blocking=False):
+            return self.respond(EN["busy"], 409)
+        started = False
+        try:
+            with self.server.session_lock:
+                found = sessions(config.data_dir, key) if key else [Session()]
+                if not found:
+                    return self.respond(EN["missing"], 404)
+                s = found[0]
+                s.submit(n, dict(form, lang=lang))
+                s.save(config.data_dir)
+                self.server.running = s.key
+                worker = Thread(
+                    target=run_round,
+                    args=(
+                        self.server,
+                        config,
+                        s,
+                        form.get("google", ""),
+                        form.get("ai") == "on",
+                    ),
+                    daemon=True,
+                )
+                worker.start()
+                started = True
+            self.send_response(303)
+            self.send_header("Location", f"/guide/{s.key}/{lang}")
+            self.end_headers()
+        except (ValueError, KeyError, httpx.InvalidURL):
+            self.respond(
+                "Check the public URL or reopen the latest saved round. 请检查公开网址或重新打开已保存的轮次。",
+                400,
+            )
+        except Exception:
+            self.respond(EN["error"], 500)
+        finally:
+            if not started:
+                self.server.running = ""
+                self.server.audit_lock.release()
+
     def get_page(self) -> None:
         config = self.server.config
         if self.path == "/":
+            return self.respond(
+                guide.page(config.data_dir, self.server.token, Session())
+                + "<details><summary>Advanced · Past audits</summary>"
+                + home(config, self.server.token)
+                + "</details>"
+            )
+        if self.path in ("/guide/en/sample", "/guide/zh/sample"):
+            self.language = self.path.split("/")[2]
+            sample = Session(
+                lang=self.language,
+                answers={
+                    "0": "https://example.com/",
+                    "1": "1",
+                },
+            )
+            return self.respond(guide.page(config.data_dir, self.server.token, sample))
+        if self.path == "/advanced":
             return self.respond(home(config, self.server.token))
+        guided = re.fullmatch(
+            r"/guide(?:/([0-9a-f]{32}))?/(en|zh)(?:/([1-4])|\.(json|md))?", self.path
+        )
+        if guided:
+            return self.guide_get(guided)
         if self.path == "/google":
             return self.respond(wizard.page(self.server.token))
         if self.path.startswith("/google/callback?"):
@@ -243,7 +395,8 @@ class Handler(BaseHTTPRequestHandler):
         if origins and origins not in (["null"], [expected], [expected + "/"]):
             return self.reject("origin_mismatch")
         google = re.fullmatch(r"/google/(client|start|defaults|disconnect)", self.path)
-        if not google and self.path != "/audit":
+        guided = re.fullmatch(r"/guide(?:/([0-9a-f]{32}))?/(en|zh)/([1-4])", self.path)
+        if not google and not guided and self.path != "/audit":
             return self.respond(EN["missing"], 404)
         config = self.server.config.model_copy(deep=True)
         try:
@@ -258,7 +411,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.rfile.read(length).decode(),
                 keep_blank_values=True,
                 strict_parsing=True,
-                max_num_fields=6,
+                max_num_fields=9 if guided else 6,
                 errors="strict",
             )
             form = dict(pairs)
@@ -270,6 +423,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reject("csrf_invalid")
             if len(form) != len(pairs):
                 raise ValueError()
+            if guided:
+                return self.guide_post(guided, form, config)
             if google:
                 return self.google(google[1], form)
             if (
