@@ -352,3 +352,95 @@ def test_reconnect_with_corrupt_token(web, saved_token):
     assert result.status_code == 303
     assert result.headers["location"].startswith("https://accounts.google.com/")
     assert "SECRET_CLIENT" not in result.headers["location"]
+
+
+@pytest.mark.parametrize("origin", [None, "null", "{base}", "{base}/"])
+def test_wizard_origin_with_current_token(web, origin):
+    client, form, _ = web
+    headers = {} if origin is None else {"Origin": origin.format(base=client.base_url)}
+    response = client.post(
+        "/google/client",
+        headers=headers,
+        data={
+            "csrf": form["csrf"],
+            "client_id": "synthetic",
+            "client_secret": "SECRET_CLIENT",
+        },
+    )
+    assert response.status_code == 200 and "Client saved" in response.text
+
+
+@pytest.mark.parametrize("origin", [None, "null", "{base}/"])
+@pytest.mark.parametrize(
+    "token, reason, message",
+    [
+        ("", "csrf_missing", "Missing form token"),
+        ("SECRET_STALE", "csrf_invalid", "Invalid or expired form token"),
+    ],
+)
+def test_origin_never_bypasses_csrf(web, capsys, origin, token, reason, message):
+    client, form, _ = web
+    headers = {} if origin is None else {"Origin": origin.format(base=client.base_url)}
+    data = {"client_id": "synthetic", "client_secret": "SECRET_CLIENT"}
+    if token:
+        data["csrf"] = token
+    response = client.post("/google/client", headers=headers, data=data)
+    assert response.status_code == 403 and message in response.text
+    log = capsys.readouterr().err
+    assert reason in log
+    assert "SECRET" not in log + response.text
+    assert form["csrf"] not in log
+    # A fresh form recovers without weakening token verification.
+    fresh = BeautifulSoup(client.get("/google").text, "html.parser")
+    data["csrf"] = fresh.select_one("[name=csrf]")["value"]
+    assert client.post("/google/client", headers=headers, data=data).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://{authority}",
+        "http://127.0.0.1:1/",
+        "http://SECRET.test/",
+        "http://{authority}/SECRET",
+        "null/",
+        "",
+    ],
+)
+def test_foreign_or_malformed_origin(web, capsys, origin):
+    client, form, _ = web
+    value = origin.format(authority=client.base_url.netloc.decode())
+    response = client.post(
+        "/google/disconnect", headers={"Origin": value}, data={"csrf": form["csrf"]}
+    )
+    assert response.status_code == 403 and "Origin mismatch" in response.text
+    log = capsys.readouterr().err
+    assert "origin_mismatch" in log
+    assert "SECRET" not in log + response.text
+    assert form["csrf"] not in log
+
+
+def test_rejection_reasons(web, monkeypatch, capsys):
+    client, form, _ = web
+    data = {"csrf": form["csrf"]}
+    path = "/google/disconnect"
+    response = client.post(path, headers={"Host": "SECRET.test"}, data=data)
+    assert response.status_code == 403 and "Host mismatch" in response.text
+    response = client.post(
+        path, headers=[("Origin", "null"), ("Origin", "https://SECRET.test")], data=data
+    )
+    assert response.status_code == 403 and "Origin mismatch" in response.text
+    monkeypatch.setenv("GROWTHOS_GOOGLE_SERVICE_ACCOUNT", "SECRET_PATH")
+    response = client.post(path, data=data)
+    assert response.status_code == 403 and "service account mode" in response.text
+    log = capsys.readouterr().err
+    assert [
+        line
+        for line in log.splitlines()
+        if line.startswith("Dashboard request rejected:")
+    ] == [
+        "Dashboard request rejected: host_mismatch",
+        "Dashboard request rejected: origin_mismatch",
+        "Dashboard request rejected: service_account",
+    ]
+    assert "SECRET" not in log + response.text

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (unreleased)
+
+- Fixed dashboard submissions when browsers send a null Origin or append
+  a slash to the local origin. Missing and null origins still require a
+  valid CSRF token. Other origins remain blocked.
+- Distinguish Host, Origin, missing or stale form tokens and service account
+  restrictions in dashboard errors. Log only fixed rejection reasons.
+
 ## 0.3.0 (unreleased)
 
 - Added local Google setup, read-only OAuth, default Search Console and GA4

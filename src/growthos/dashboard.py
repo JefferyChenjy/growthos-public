@@ -3,6 +3,7 @@
 import os
 import re
 import secrets
+import sys
 from threading import Lock
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -37,7 +38,11 @@ EN = dict(
     download="Download",
     note="GEO readiness does not measure citations or visibility. DATA rules require Google measurements.",
     invalid="Enter a public HTTP(S) address and a page limit from 1 to 500.",
-    forbidden="Request rejected. Reload the dashboard and try again.",
+    host_mismatch="Host mismatch. Open the exact dashboard address printed in the terminal.",
+    origin_mismatch="Origin mismatch. Open the printed HTTP dashboard address in a new tab and check the port.",
+    csrf_missing="Missing form token. Reopen the dashboard form and submit it again.",
+    csrf_invalid="Invalid or expired form token. Open the dashboard in a new tab instead of using Back, then submit a fresh form.",
+    service_account="Google setup is unavailable while service account mode is active. Unset GROWTHOS_GOOGLE_SERVICE_ACCOUNT and restart.",
     missing="Page or report unavailable.",
     busy="An audit is already running. Wait for it to finish before trying again.",
     blocked="Site blocked or unreachable.",
@@ -119,6 +124,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args) -> None:
         pass  # Never log URLs or form data.
 
+    def reject(self, reason: str) -> None:
+        # Only fixed message keys, never request paths, headers or form values.
+        message = EN[reason]
+        print("Dashboard request rejected:", reason, file=sys.stderr, flush=True)
+        self.respond(message, 403)
+
     def handle_one_request(self) -> None:
         self.connection.settimeout(15)
         try:
@@ -156,8 +167,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:
-        if self.headers.get("Host") != self.server.authority:
-            return self.respond(EN["forbidden"], 403)
+        if self.headers.get_all("Host") != [self.server.authority]:
+            return self.reject("host_mismatch")
         try:
             self.get_page()
         except Exception:
@@ -193,7 +204,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def google(self, action: str, form: dict) -> None:
         if os.getenv("GROWTHOS_GOOGLE_SERVICE_ACCOUNT"):
-            return self.respond(EN["forbidden"], 403)
+            return self.reject("service_account")
         flow = self.server.flow
         try:
             with self.server.google_lock:
@@ -223,12 +234,14 @@ class Handler(BaseHTTPRequestHandler):
             )
 
     def do_POST(self) -> None:
-        if (
-            self.headers.get("Host") != self.server.authority
-            or self.headers.get("Origin", "http://" + self.server.authority)
-            != "http://" + self.server.authority
-        ):
-            return self.respond(EN["forbidden"], 403)
+        if self.headers.get_all("Host") != [self.server.authority]:
+            return self.reject("host_mismatch")
+        # A browser may suppress Origin or send the literal "null". Every
+        # accepted form still needs the server's current CSRF token below.
+        origins = self.headers.get_all("Origin", [])
+        expected = "http://" + self.server.authority
+        if origins and origins not in (["null"], [expected], [expected + "/"]):
+            return self.reject("origin_mismatch")
         google = re.fullmatch(r"/google/(client|start|defaults|disconnect)", self.path)
         if not google and self.path != "/audit":
             return self.respond(EN["missing"], 404)
@@ -249,10 +262,12 @@ class Handler(BaseHTTPRequestHandler):
                 errors="strict",
             )
             form = dict(pairs)
+            if not form.get("csrf"):
+                return self.reject("csrf_missing")
             if not secrets.compare_digest(
-                form.get("csrf", "").encode(), self.server.token.encode()
+                form["csrf"].encode(), self.server.token.encode()
             ):
-                return self.respond(EN["forbidden"], 403)
+                return self.reject("csrf_invalid")
             if len(form) != len(pairs):
                 raise ValueError()
             if google:

@@ -1,6 +1,6 @@
 # Local dashboard
 
-DRAFT v0.3.0 · 2026-12-26
+DRAFT v0.3.1 · 2026-12-26
 
 ## Start and stop
 
@@ -62,7 +62,11 @@ for credential storage, revocation and what Google receives.
 - The server listens only on 127.0.0.1. Anyone with local access can read
   reports and submit audits. Avoid shared machines, tunnels and port forwarding.
 - The server checks Host, rejects foreign POST origins and requires a random
-  form token that changes on restart. Reload old tabs after restarting.
+  form token that changes on restart. Missing or `null` Origin is allowed
+  with a valid token. A trailing slash on the local origin is accepted.
+  For an invalid or expired token, open the printed URL in a new tab and
+  submit a fresh form. For Host or Origin mismatch, check the HTTP scheme,
+  numeric address and port. The terminal logs only the rejection reason.
   Report text is escaped and the browser policy blocks scripts and framing.
 - The dashboard uses the CLI URL normalizer and crawler safety checks.
   It always respects robots.txt. Audit public pages only.
