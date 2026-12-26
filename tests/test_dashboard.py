@@ -15,6 +15,8 @@ from growthos.report.build import build
 
 @pytest.fixture
 def web(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("GROWTHOS_GOOGLE_SERVICE_ACCOUNT", raising=False)
     run = Mock()
     monkeypatch.setattr(dashboard, "audit", run)
     config = Config(data_dir=tmp_path)
@@ -156,3 +158,197 @@ def test_overlapping_submit(web, site, monkeypatch, stage):
             resume.set()
         assert first.result().status_code == 303
     assert client.post("/audit", data=form).status_code == 303
+
+
+def test_wizard(web, google, site, capsys, caplog):
+    from urllib.parse import urlsplit, parse_qs
+    from growthos import wizard
+    from growthos.connectors import auth
+
+    client, form, run = web
+    csrf = dict(csrf=form["csrf"])
+    assert "Not connected" in client.get("/google").text
+    for action in ("client", "start", "defaults", "disconnect"):
+        assert client.post("/google/" + action, data={"csrf": "bad"}).status_code == 403
+    response = client.post(
+        "/google/client",
+        data=dict(csrf, client_id="SECRET_ID", client_secret="SECRET_CLIENT"),
+    )
+    assert "Client saved" in response.text and "SECRET" not in response.text
+    assert wizard.client_path().stat().st_mode & 0o777 == 0o600
+    assert auth.cache().parent.stat().st_mode & 0o777 == 0o700
+
+    def start():
+        result = client.post("/google/start", data=csrf)
+        assert result.status_code == 303
+        params = parse_qs(urlsplit(result.headers["location"]).query)
+        assert params["scope"] == [auth.SCOPES]
+        assert params["code_challenge_method"] == ["S256"]
+        assert "SECRET_CLIENT" not in result.headers["location"]
+        assert params["redirect_uri"] == [str(client.base_url) + "/google/callback"]
+        return "/google/callback?state=" + params["state"][0]
+
+    denied = start()
+    assert client.get(denied + "&error=access_denied").status_code == 400
+    assert client.get(denied + "&code=replay").status_code == 400
+    callback = start() + "&code=SECRET_CODE"
+    assert client.get("/google/callback?state=bad&code=bad").status_code == 400
+    assert not google
+    # httpx logs outbound URLs at INFO. Simulate the browser without logging codes.
+    from http.client import HTTPConnection
+
+    def complete():
+        conn = HTTPConnection(client.base_url.host, client.base_url.port, timeout=3)
+        conn.request("GET", callback)
+        response = conn.getresponse()
+        assert b"SECRET" not in response.read()
+        conn.close()
+        return response.status
+
+    assert complete() == 303
+    page = client.get("/google")
+    assert "Connected Google account" in page.text and "SECRET" not in page.text
+    assert "sc-domain:example.org" in page.text and "properties/123" in page.text
+    assert complete() == 400
+    assert b"code_verifier=" in google[0].content
+    assert (
+        client.post(
+            "/google/defaults", data=dict(csrf, ga4="properties/999")
+        ).status_code
+        == 400
+    )
+    choices = dict(
+        csrf, gsc="sc-domain:example.org", ga4="properties/123", website="example.org"
+    )
+    assert client.post("/google/defaults", data=choices).status_code == 200
+    assert auth.cache().stat().st_mode & 0o777 == 0o600
+    assert client.get("/google").text.count(" selected>") == 2
+    review = BeautifulSoup(client.post("/audit", data=form).text, "html.parser")
+    assert not review.select_one("[name=google]").has_attr("checked")
+    form["url"] = "example.org"
+    review = BeautifulSoup(client.post("/audit", data=form).text, "html.parser")
+    assert review.select_one("[name=google]").has_attr("checked")
+    form["reviewed"] = review.select_one("[name=reviewed]")["value"]
+    run.return_value = build(site({"/": (200, "<title>Synthetic</title>")})[0])
+    previous = len(google)
+    assert client.post("/audit", data=form).status_code == 303
+    assert len(google) == previous
+    result = client.post("/audit", data=dict(form, google="on"))
+    report = client.get(result.headers["location"] + ".json")
+    assert {m["source"] for m in report.json()["measurements"]} == {"gsc", "ga4"}
+    assert "SECRET" not in report.text + caplog.text + str(capsys.readouterr())
+    assert "Disconnected locally" in client.post("/google/disconnect", data=csrf).text
+    assert not auth.cache().exists()
+    start()
+
+
+def test_google_matching():
+    from growthos.wizard import Defaults
+
+    domain = Defaults(gsc="sc-domain:example.org")
+    assert domain.matches("https://shop.example.org/")
+    assert not domain.matches("https://fakeexample.org/")
+    prefix = Defaults(gsc="https://example.org/shop/")
+    assert prefix.matches("https://example.org/shop/item")
+    assert not prefix.matches("http://example.org/shop/")
+    assert not Defaults(ga4="properties/123").matches("https://example.org/")
+
+
+@pytest.fixture
+def saved_token(web):
+    from growthos.connectors import auth
+
+    auth.save_private(
+        auth.cache(),
+        {
+            "client_id": "SECRET_ID",
+            "client_secret": "SECRET_CLIENT",
+            "refresh_token": "SECRET_REFRESH",
+            "defaults": {
+                "gsc": "sc-domain:example.org",
+                "ga4": "properties/123",
+                "website": "example.org",
+            },
+            "revision": "synthetic",
+        },
+    )
+    return auth.cache()
+
+
+@pytest.mark.parametrize("problem", ["json", "permissions", "schema", "defaults"])
+def test_google_recovery(web, saved_token, problem, site, monkeypatch, caplog):
+    from growthos.connectors import api, auth
+
+    client, form, run = web
+    monkeypatch.setattr(
+        api, "fetch", Mock(side_effect=AssertionError("unexpected Google call"))
+    )
+    if problem == "json":
+        saved_token.write_text('{"broken": "SECRET')
+    elif problem == "permissions":
+        saved_token.chmod(0o644)
+    elif problem == "schema":
+        saved_token.write_text('["SECRET"]')
+    else:
+        record = auth.read_private(saved_token)
+        auth.save_private(saved_token, dict(record, defaults={"ga4": "SECRET"}))
+    page = client.get("/google")
+    assert page.status_code == 200
+    assert "Reconnect" in page.text and "Disconnect" in page.text
+    assert "Save defaults" not in page.text
+    run.return_value = build(site({"/": (200, "<title>Synthetic</title>")})[0])
+    result = client.post("/audit", data=form)
+    assert result.status_code == 303
+    report = client.get(result.headers["location"] + ".json")
+    assert report.status_code == 200 and "measurements" not in report.json()
+    assert saved_token.exists()
+    response = client.post("/google/disconnect", data={"csrf": form["csrf"]})
+    assert response.status_code == 200 and "Not connected" in response.text
+    assert not saved_token.exists()
+    assert "SECRET" not in page.text + response.text + caplog.text
+    api.fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("failed", ["gsc", "ga4"])
+def test_property_load_failure_preserves_defaults(
+    web, saved_token, failed, monkeypatch
+):
+    from growthos.connectors import api
+
+    client, form, _ = web
+    before = saved_token.read_bytes()
+
+    def properties(name):
+        if name == failed:
+            return api.Result(limitations=["synthetic outage"])
+        return api.Result(
+            properties=["sc-domain:example.org" if name == "gsc" else "properties/123"]
+        )
+
+    monkeypatch.setattr(api, "fetch", properties)
+    page = client.get("/google")
+    assert page.status_code == 200
+    assert "Saved defaults are unchanged" in page.text
+    assert "/google/defaults" not in page.text
+    stale = client.post(
+        "/google/defaults", data={"csrf": form["csrf"], "gsc": "", "ga4": ""}
+    )
+    assert stale.status_code == 400
+    assert saved_token.read_bytes() == before
+    failed = None
+    assert client.get("/google").text.count(" selected>") == 2
+
+
+def test_reconnect_with_corrupt_token(web, saved_token):
+    from growthos import wizard
+    from growthos.connectors import auth
+
+    client, form, _ = web
+    auth.save_private(wizard.client_path(), wizard.client())
+    saved_token.write_text("broken")
+    page = client.get("/google")
+    assert "/google/start" in page.text and "Reconnect" in page.text
+    result = client.post("/google/start", data={"csrf": form["csrf"]})
+    assert result.status_code == 303
+    assert result.headers["location"].startswith("https://accounts.google.com/")
+    assert "SECRET_CLIENT" not in result.headers["location"]

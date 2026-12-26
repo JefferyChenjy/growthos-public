@@ -1,5 +1,6 @@
 """Local dashboard. All navigation stays on the numeric loopback origin."""
 
+import os
 import re
 import secrets
 from threading import Lock
@@ -9,7 +10,8 @@ from urllib.parse import parse_qsl
 
 import httpx
 
-from . import store
+from . import store, wizard
+from .connectors import api
 from .config import Config, Options, load
 from .data_rules import DATA_RULES
 from .pipeline import Unreachable, audit, normalize
@@ -71,8 +73,13 @@ def home(config: Config, token: str) -> str:
         if rows
         else EN["empty"]
     )
+    google_note = (
+        '<p>Choose default properties in <a href="/google">Connect Google</a> to include Google data. Review saved defaults after entering a site.</p>'
+        if wizard.connected()
+        else ""
+    )
     return f"""
-    <h1>{EN["run"]}</h1><form method="post" action="/audit">
+    {google_note}<h1>{EN["run"]}</h1><form method="post" action="/audit">
     <input type="hidden" name="csrf" value="{escape(token)}">
     <label>{EN["url"]}<input name="url" required placeholder="https://example.com"></label>
     <label>{EN["pages"]}<input name="max_pages" type="number" required min="1" max="500" value="{config.crawl.max_pages}"></label>
@@ -97,11 +104,13 @@ class Dashboard(ThreadingHTTPServer):
     def __init__(self, port: int, config: Config):
         self.config = config
         self.audit_lock = Lock()
+        self.google_lock = Lock()
         self.token = secrets.token_urlsafe(32)
         super().__init__((HOST, port), Handler)
         self.authority = (
             f"{HOST}:{self.server_port}" if self.server_port != 80 else HOST
         )
+        self.flow = wizard.Flow(self.authority)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -123,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <title>GrowthOS · {EN["home"]}</title><style>{CSS}</style>
             <body><nav><strong>GrowthOS</strong><a href="/">{EN["home"]}</a>
-            <a href="/rules">{EN["rules"]}</a></nav><main>{body}</main></body></html>"""
+            <a href="/google">Connect Google</a><a href="/rules">{EN["rules"]}</a></nav><main>{body}</main></body></html>"""
         data = body.encode()
         self.send_response(status)
         mime = {"json": "application/json", "md": "text/markdown", "": "text/html"}[ext]
@@ -133,11 +142,15 @@ class Handler(BaseHTTPRequestHandler):
             )
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Referrer-Policy", "no-referrer")
+        consent = (
+            " https://accounts.google.com" if self.path.startswith("/google") else ""
+        )
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            f"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'{consent}; frame-ancestors 'none'; base-uri 'none'",
         )
         self.end_headers()
         self.wfile.write(data)
@@ -154,6 +167,10 @@ class Handler(BaseHTTPRequestHandler):
         config = self.server.config
         if self.path == "/":
             return self.respond(home(config, self.server.token))
+        if self.path == "/google":
+            return self.respond(wizard.page(self.server.token))
+        if self.path.startswith("/google/callback?"):
+            return self.google("callback", {})
         if self.path == "/rules":
             return self.respond(rules())
         match = re.fullmatch(r"/reports/([0-9a-f]{32})(?:\.(json|md))?", self.path)
@@ -174,6 +191,37 @@ class Handler(BaseHTTPRequestHandler):
             + body
         )
 
+    def google(self, action: str, form: dict) -> None:
+        if os.getenv("GROWTHOS_GOOGLE_SERVICE_ACCOUNT"):
+            return self.respond(EN["forbidden"], 403)
+        flow = self.server.flow
+        try:
+            with self.server.google_lock:
+                if action == "start":
+                    location = flow.start()
+                    self.send_response(303)
+                    self.send_header("Location", location)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.end_headers()
+                    return
+                if action == "callback":
+                    flow.callback(self.path.partition("?")[2])
+                    self.send_response(303)
+                    self.send_header("Location", "/google")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.end_headers()
+                    return
+                else:
+                    notice = flow.update(action, form)
+            self.respond(wizard.page(self.server.token, notice))
+        except Exception:
+            self.respond(
+                '<p>Google setup failed or was cancelled. Check your settings and <a href="/google">try again</a>.</p>',
+                400,
+            )
+
     def do_POST(self) -> None:
         if (
             self.headers.get("Host") != self.server.authority
@@ -181,7 +229,8 @@ class Handler(BaseHTTPRequestHandler):
             != "http://" + self.server.authority
         ):
             return self.respond(EN["forbidden"], 403)
-        if self.path != "/audit":
+        google = re.fullmatch(r"/google/(client|start|defaults|disconnect)", self.path)
+        if not google and self.path != "/audit":
             return self.respond(EN["missing"], 404)
         config = self.server.config.model_copy(deep=True)
         try:
@@ -196,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.rfile.read(length).decode(),
                 keep_blank_values=True,
                 strict_parsing=True,
-                max_num_fields=4,
+                max_num_fields=6,
                 errors="strict",
             )
             form = dict(pairs)
@@ -204,9 +253,13 @@ class Handler(BaseHTTPRequestHandler):
                 form.get("csrf", "").encode(), self.server.token.encode()
             ):
                 return self.respond(EN["forbidden"], 403)
+            if len(form) != len(pairs):
+                raise ValueError()
+            if google:
+                return self.google(google[1], form)
             if (
-                len(form) != len(pairs)
-                or form.keys() - {"url", "max_pages", "csrf", "ai"}
+                form.keys() - {"url", "max_pages", "csrf", "ai", "reviewed", "google"}
+                or form.get("google", "on") != "on"
                 or form.get("ai", "on") != "on"
             ):
                 raise ValueError()
@@ -222,10 +275,33 @@ class Handler(BaseHTTPRequestHandler):
             )
         except (ValueError, KeyError, httpx.InvalidURL):
             return self.respond(EN["invalid"], 400)
+        queries = []
+        saved = wizard.settings()
+        if saved and saved.defaults.queries():
+            if form.get("reviewed") != saved.revision:
+                return self.respond(
+                    wizard.confirm(form, url, saved.defaults, saved.revision)
+                )
+            if "google" in form:
+                queries = saved.defaults.queries()
+        elif "google" in form:
+            return self.respond(
+                'Google data unavailable. <a href="/google">Reconnect</a> or run a crawl-only audit.',
+                409,
+            )
         if not self.server.audit_lock.acquire(blocking=False):
             return self.respond(EN["busy"], 409)
         try:
             report = audit(url, config, disabled="ai" not in form)
+            if queries:
+                with self.server.google_lock:
+                    current = wizard.settings()
+                    if current and current.revision == form["reviewed"]:
+                        api.enrich(report, queries, config.data_rules)
+                    else:
+                        report.limitations.append(
+                            "Google settings changed. Data skipped."
+                        )
             key = store.save(config.data_dir, report)
         except Unreachable:
             return self.respond(EN["blocked"], 422)

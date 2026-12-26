@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Added local Google setup, read-only OAuth, default Search Console and GA4
+  properties, audit confirmation and disconnect in the dashboard.
+- Real consent and Google API access remain UNVERIFIED pending Founder testing.
+
 ## 0.2.0 (unreleased)
 
 - Added `growthos dashboard` for running audits, browsing local history,

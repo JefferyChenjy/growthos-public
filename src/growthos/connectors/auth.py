@@ -36,7 +36,7 @@ def exchange(http: httpx.Client, **fields: str) -> dict:
     return data
 
 
-def authorize(client: dict) -> tuple[str, str, str]:
+def begin(client: dict, redirect: str) -> tuple[str, str, str]:
     state = secrets.token_urlsafe()
     verifier = secrets.token_urlsafe(48)
     challenge = (
@@ -44,6 +44,23 @@ def authorize(client: dict) -> tuple[str, str, str]:
         .decode()
         .rstrip("=")
     )
+    query = urlencode(
+        dict(
+            client_id=client["client_id"],
+            redirect_uri=redirect,
+            scope=SCOPES,
+            response_type="code",
+            access_type="offline",
+            prompt="consent",
+            state=state,
+            code_challenge=challenge,
+            code_challenge_method="S256",
+        )
+    )
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + query, state, verifier
+
+
+def authorize(client: dict) -> tuple[str, str, str]:
     code = None
 
     class Callback(BaseHTTPRequestHandler):
@@ -64,20 +81,8 @@ def authorize(client: dict) -> tuple[str, str, str]:
 
     with HTTPServer(("127.0.0.1", 0), Callback) as server:
         redirect = f"http://127.0.0.1:{server.server_port}/"
-        query = urlencode(
-            dict(
-                client_id=client["client_id"],
-                redirect_uri=redirect,
-                scope=SCOPES,
-                response_type="code",
-                access_type="offline",
-                prompt="consent",
-                state=state,
-                code_challenge=challenge,
-                code_challenge_method="S256",
-            )
-        )
-        print("Open https://accounts.google.com/o/oauth2/v2/auth?" + query, flush=True)
+        url, state, verifier = begin(client, redirect)
+        print("Open " + url, flush=True)
         deadline = time.monotonic() + 180
         server.timeout = 1
         while code is None and time.monotonic() < deadline:
@@ -90,7 +95,10 @@ def authorize(client: dict) -> tuple[str, str, str]:
 def login(path: Path) -> None:
     installed = json.loads(path.read_text())["installed"]
     client = {k: installed[k] for k in ("client_id", "client_secret")}
-    code, redirect, verifier = authorize(client)
+    finish(client, *authorize(client))
+
+
+def finish(client: dict, code: str, redirect: str, verifier: str) -> None:
     with httpx.Client(trust_env=False) as http:
         data = exchange(
             http,
@@ -100,23 +108,33 @@ def login(path: Path) -> None:
             code_verifier=verifier,
             grant_type="authorization_code",
         )
-    target = cache()
+    record = dict(**client, refresh_token=data["refresh_token"])
+    if "refresh_token_expires_in" in data:
+        record["expires"] = int(time.time()) + int(data["refresh_token_expires_in"])
+    save_private(cache(), record)
+
+
+def save_private(target: Path, record: dict) -> None:
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if target.parent.is_symlink() or target.parent.stat().st_mode & 0o077:
         raise PermissionError()
     with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, delete=False) as f:
-        json.dump(dict(**client, refresh_token=data["refresh_token"]), f)
+        json.dump(record, f)
     os.replace(f.name, target)
+
+
+def read_private(path: Path) -> dict:
+    with open(path, opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW)) as f:
+        info = os.fstat(f.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            raise PermissionError()
+        return json.load(f)
 
 
 def access(http: httpx.Client) -> str:
     service = os.getenv("GROWTHOS_GOOGLE_SERVICE_ACCOUNT")
     path = Path(service) if service else cache()
-    with open(path, opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW)) as f:
-        info = os.fstat(f.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
-            raise PermissionError()
-        credentials = json.load(f)
+    credentials = read_private(path)
     if service:
         now = int(time.time())
         assertion = jwt.encode(

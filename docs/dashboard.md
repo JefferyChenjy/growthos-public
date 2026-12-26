@@ -1,6 +1,6 @@
 # Local dashboard
 
-DRAFT v0.2.0 · 2026-12-25
+DRAFT v0.3.0 · 2026-12-26
 
 ## Start and stop
 
@@ -16,7 +16,7 @@ Leave the terminal open. Press Ctrl+C to stop the server.
 **Audits** shows a pale green form above the history table. Enter a public
 website and choose 1–500 pages. The initial limit comes from the crawl
 configuration (50 by default). AI starts unchecked on every new form.
-Select **Run audit** once and wait for the report. The request stays open
+Select **Run audit**. With saved Google properties, review the selection and confirm the audit. The request stays open
 while the engine runs. Each dashboard accepts one audit at a time, including
 the save step. Overlapping submissions receive a busy message. A blocked or unreachable start returns an error.
 
@@ -32,8 +32,30 @@ category, highest severity first. GEO readiness does not establish citation
 or visibility.
 
 **Rules** shows 31 site checks and four Google data checks. Expand a title
-for severity, category, what the rule checks and why it matters. To collect
-Google measurements use the [connector CLI](google.md).
+for severity, category, what the rule checks and why it matters.
+
+## Connect Google
+
+Real Google consent and API reads are **UNVERIFIED** pending Founder testing.
+Select **Connect Google**, follow the Cloud Console steps and save the
+Desktop client ID and secret. Select **Continue to Google**, choose your
+account and approve both read-only permissions within three minutes.
+The local callback returns to the property lists. Check the account in
+Google’s chooser. These permissions omit email, so the dashboard shows
+local connection status and refresh expiry when supplied. If reads fail,
+check API access and use **Reconnect**.
+
+Choose either or both properties and select **Save defaults**. For GA4,
+enter the corresponding website so GrowthOS can match the exact host.
+The property ID alone gives no website. Search Console domain properties
+cover the domain and its subdomains. URL properties match the URL prefix.
+**Include Google data** starts checked only when all chosen properties match.
+Check the names before overriding a mismatch. Google data checks run on
+returned measurements. Review report limitations for unavailable data.
+
+**Disconnect** removes the local token and selections. Reconnecting also
+resets selections. Saved reports remain. See [Google setup](google.md)
+for credential storage, revocation and what Google receives.
 
 ## Security and privacy
 

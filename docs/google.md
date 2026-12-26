@@ -1,9 +1,24 @@
-# Read Google evidence locally · DRAFT v0.1 · 2026-12-19
+# Read Google evidence locally · DRAFT v0.3.0 · 2026-12-26
 
 Skip these steps for ordinary audits. Use a trusted computer with POSIX file
 permissions. Live setup is **UNVERIFIED**. During a future authorized trial,
 record elapsed setup time, the last successful step and any consent or
 permissions obstacle locally. Do not record keys or callback URLs.
+
+## Dashboard
+
+Open [Connect Google](dashboard.md#connect-google) in the local dashboard
+for guided setup. Real Google consent and API calls are **UNVERIFIED**
+until the Founder tests with an authorized account. The wizard and CLI
+share the two read-only scopes and token file. The wizard stores the desktop
+client in a separate `client.json` beside the token, both mode 0600 in a
+0700 directory. Defaults live with the token. Disconnect deletes the token
+for both interfaces. Delete `client.json` to forget the saved client and
+revoke the grant in Google Account to end provider access. Service accounts
+are CLI-only in this setup. Unset the service variable before starting
+the dashboard to use interactive login.
+
+## CLI
 
 1. Sign in to [Google Cloud](https://console.cloud.google.com/) and create
    or select a project. Under APIs & Services → Library, enable Google Search

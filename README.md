@@ -5,7 +5,7 @@ conversion findings into a prioritized plan. Inspect the observed page
 evidence, decide which changes to make, then rerun the audit to verify them.
 The CLI works locally without a model or Google account.
 
-**0.2.0 release candidate** · Python 3.11+ · Linux recommended.
+**0.3.0 release candidate** · Python 3.11+ · Linux recommended.
 Live Google integration and local model quality are **UNVERIFIED**.
 Windows distribution is blocked by a dependency license review.
 Static HTML can miss JavaScript-rendered content. Check partial crawl
@@ -37,6 +37,11 @@ Use **Rules** to explore all 35 checks. Press Ctrl+C to stop.
 
 The dashboard has no login. Keep it on a trusted machine and never forward
 the port. See [Dashboard usage and security](docs/dashboard.md).
+
+Select **Connect Google** in the dashboard to set up read-only Search Console
+and GA4, choose default properties and review **Include Google data** before
+a crawl. Real consent and API access are **UNVERIFIED** pending Founder
+testing. See [Google setup and privacy](docs/google.md).
 
 ### Sample report excerpt (synthetic, abridged)
 
