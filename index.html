@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrowthOS — 免费网站增长审计 / Free Website Growth Audit</title>
+<meta name="description" content="GrowthOS: your weekly AI growth advisor, backed by real data. Request a free manual website audit, delivered within 24 hours.">
+<style>
+:root{--bg:#0f172a;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--accent:#0ea5a4;--accent2:#2563eb;--line:#e2e8f0;--soft:#f1f5f9}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,var(--bg),#1e3a5f);color:var(--ink);min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:28px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:22px}
+.logo{font-size:26px;font-weight:800;letter-spacing:.2px}.logo span{color:var(--accent)}
+.lang{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:7px 16px;font-size:14px;cursor:pointer}
+.hero{color:#fff;margin-bottom:22px}.hero h1{font-size:30px;line-height:1.3;margin:0 0 10px}.hero p{color:#cbd5e1;font-size:16px;line-height:1.65;margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.badge{background:rgba(14,165,164,.18);border:1px solid rgba(14,165,164,.5);color:#99f6e4;border-radius:999px;padding:5px 12px;font-size:13px}
+.card{background:var(--card);border-radius:18px;padding:26px 24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.card h2{margin:0 0 4px;font-size:20px}.sub{color:var(--muted);font-size:14px;margin:0 0 20px;line-height:1.6}
+label{display:block;font-weight:600;font-size:14px;margin:18px 0 7px}
+input[type=url],input[type=text],select,textarea{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+textarea{resize:vertical;min-height:64px}
+.consent{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:10px;padding:14px;margin-top:22px;font-size:13.5px;line-height:1.6;color:#334155}
+.consent input{margin-top:3px;width:18px;height:18px;flex:none}
+.btn{display:block;width:100%;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;margin-top:14px;font-family:inherit}
+.btn-wa{background:#25d366;color:#052e16}.btn-mail{background:var(--accent2);color:#fff}.btn-copy{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn:active{transform:scale(.99)}
+.err{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:12px 14px;font-size:14px;margin-top:16px}
+.ok{display:none;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:10px;padding:12px 14px;font-size:14px;margin-top:16px}
+.how{color:#cbd5e1;font-size:13.5px;line-height:1.75;margin-top:22px}
+.how b{color:#fff}
+.foot{color:#94a3b8;font-size:12.5px;text-align:center;margin-top:26px;line-height:1.7}
+@media(max-width:520px){.hero h1{font-size:24px}.card{padding:22px 18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="logo">Growth<span>OS</span></div><button class="lang" id="langBtn" type="button">English</button></div>
+  <div class="hero">
+    <h1 data-zh="你的每周 AI 增长顾问，用真实数据说话" data-en="Your weekly AI growth advisor, backed by real data"></h1>
+    <p data-zh="免费申请一次真实网站审计：我们人工运行 GrowthOS 检查你的网站，24 小时内把报告发给你——先做哪 3 件事，每条都带证据，不编数字。" data-en="Request a free real website audit: we run GrowthOS on your site manually and send your report within 24 hours — the top 3 actions to take, each backed by evidence, no fabricated numbers."></p>
+    <div class="badges">
+      <span class="badge" data-zh="✓ 24 小时内交付" data-en="✓ Delivered within 24h"></span>
+      <span class="badge" data-zh="✓ 只看公开页面" data-en="✓ Public pages only"></span>
+      <span class="badge" data-zh="✓ 不需要任何密码" data-en="✓ No passwords needed"></span>
+      <span class="badge" data-zh="✓ 开源 · 本地优先" data-en="✓ Open source · Local-first"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-zh="申请免费审计" data-en="Request your free audit"></h2>
+    <p class="sub" data-zh="回答 6 个问题，点提交就会把答案整理好发给我们。没有后端服务器，你的信息只会通过你选择的渠道（WhatsApp / 邮件）发送。" data-en="Answer 6 questions and submit — your answers are formatted and sent via your chosen channel (WhatsApp / email). No backend server involved."></p>
+
+    <label for="url" data-zh="1. 你的网站网址 *" data-en="1. Your website URL *"></label>
+    <input type="url" id="url" placeholder="https://example.com" autocomplete="url">
+
+    <label for="sell" data-zh="2. 你卖什么？" data-en="2. What do you sell?"></label>
+    <select id="sell">
+      <option value="Products / 产品" data-zh="产品" data-en="Products"></option>
+      <option value="Services / 服务" data-zh="服务" data-en="Services"></option>
+      <option value="Both / 产品+服务" data-zh="产品 + 服务" data-en="Products + services"></option>
+      <option value="Other / 其他" data-zh="其他" data-en="Other"></option>
+    </select>
+
+    <label for="who" data-zh="3. 谁向你买？" data-en="3. Who buys from you?"></label>
+    <select id="who">
+      <option value="Individuals / 个人消费者" data-zh="个人消费者" data-en="Individuals"></option>
+      <option value="Businesses / 企业客户" data-zh="企业客户" data-en="Businesses"></option>
+      <option value="Both / 两者都有" data-zh="两者都有" data-en="Both"></option>
+    </select>
+
+    <label for="goal" data-zh="4. 你最想达成什么？" data-en="4. What is your main goal?"></label>
+    <select id="goal">
+      <option value="More traffic / 更多流量" data-zh="更多流量" data-en="More traffic"></option>
+      <option value="More sales / 更多订单" data-zh="更多订单" data-en="More sales"></option>
+      <option value="More enquiries / 更多咨询" data-zh="更多咨询" data-en="More enquiries"></option>
+      <option value="Not sure / 还不确定" data-zh="还不确定" data-en="Not sure yet"></option>
+    </select>
+
+    <label for="hard" data-zh="5. 现在最难的是什么？" data-en="5. What feels hardest right now?"></label>
+    <select id="hard">
+      <option value="Being found / 没人找得到" data-zh="没人找得到我们" data-en="Being found"></option>
+      <option value="Visitors don't buy / 有访客不买" data-zh="有访客但不买" data-en="Visitors don't buy"></option>
+      <option value="No time / 没时间做营销" data-zh="没时间做营销" data-en="No time for marketing"></option>
+      <option value="Don't know what works / 不知道什么有效" data-zh="不知道什么有效" data-en="Don't know what works"></option>
+    </select>
+
+    <label for="contact" data-zh="6. 报告发到哪里？（WhatsApp 号码或邮箱）*" data-en="6. Where should we send the report? (WhatsApp or email) *"></label>
+    <input type="text" id="contact" placeholder="+65 .... / you@email.com" autocomplete="email">
+
+    <label for="note" data-zh="补充说明（可选）" data-en="Anything else? (optional)"></label>
+    <textarea id="note"></textarea>
+
+    <div class="consent">
+      <input type="checkbox" id="consent">
+      <span data-zh="我同意 GrowthOS 检查我网站的公开页面，并通过我填写的联系方式把报告发给我。我明白审计只看公开页面，不需要也不应提供任何账号密码。" data-en="I agree that GrowthOS may review my website's public pages and send the report to my contact above. I understand the audit only uses public pages and no account passwords are needed or should be shared."></span>
+    </div>
+
+    <div class="err" id="err"></div>
+    <div class="ok" id="ok"></div>
+
+    <button class="btn btn-wa" id="waBtn" type="button" data-zh="用 WhatsApp 发送申请" data-en="Send request via WhatsApp"></button>
+    <button class="btn btn-mail" id="mailBtn" type="button" data-zh="用邮件发送申请" data-en="Send request via email"></button>
+    <button class="btn btn-copy" id="copyBtn" type="button" data-zh="复制申请内容" data-en="Copy request text"></button>
+  </div>
+
+  <div class="how">
+    <b data-zh="接下来会发生什么？" data-en="What happens next?"></b><br>
+    <span data-zh="① 你发送申请 → ② 我们人工运行 GrowthOS 审计你的公开页面 → ③ 24 小时内收到报告：先做哪 3 件事、证据是什么、怎么验证 → ④ 7 天后我们跟进你完成了哪件。" data-en="① You send the request → ② We run GrowthOS on your public pages manually → ③ Within 24h you get the report: top 3 actions, evidence, how to verify → ④ We follow up in 7 days on what you completed."></span><br><br>
+    <b data-zh="隐私：" data-en="Privacy: "></b>
+    <span data-zh="本页没有服务器、没有追踪、没有第三方资源。审计只访问公开页面并遵守 robots 规则；我们不会索要密码，你的 Google 数据如需连接也只在你自己电脑上只读授权。" data-en="This page has no server, no tracking, no third-party resources. The audit only visits public pages and respects robots rules; we never ask for passwords, and any Google data connection stays read-only on your own computer."></span>
+  </div>
+  <div class="foot">GrowthOS · Own Your Data. Own Your Growth.<br><span data-zh="开源项目 · 报告中的每个数字都可追溯到证据" data-en="Open source · Every number in the report traces back to evidence"></span></div>
+</div>
+
+<script>
+// TODO(Founder): set your receiving WhatsApp number (intl format, digits only) and email.
+var RECEIVE_WHATSAPP = ""; // e.g. "6591234567"
+var RECEIVE_EMAIL = "tanjeffery1981@gmail.com";    // e.g. "you@example.com"
+
+var lang = (navigator.language || "zh").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+function applyLang(){
+  document.documentElement.lang = lang === "zh" ? "zh" : "en";
+  document.querySelectorAll("[data-zh]").forEach(function(el){ el.textContent = el.getAttribute("data-" + lang); });
+  document.getElementById("langBtn").textContent = lang === "zh" ? "English" : "中文";
+}
+document.getElementById("langBtn").addEventListener("click", function(){ lang = lang === "zh" ? "en" : "zh"; applyLang(); });
+applyLang();
+
+function val(id){ return document.getElementById(id).value.trim(); }
+function buildMessage(){
+  var lines = [
+    "GrowthOS 免费审计申请 / Free audit request",
+    "网站 Website: " + val("url"),
+    "卖什么 Sell: " + val("sell"),
+    "客户 Who buys: " + val("who"),
+    "目标 Goal: " + val("goal"),
+    "最难 Hardest: " + val("hard"),
+    "联系 Contact: " + val("contact")
+  ];
+  if (val("note")) lines.push("补充 Note: " + val("note"));
+  lines.push("同意公开页面审计 / Consent: Yes");
+  return lines.join("\n");
+}
+function validate(){
+  var err = document.getElementById("err"), ok = document.getElementById("ok");
+  err.style.display = "none"; ok.style.display = "none";
+  var url = val("url");
+  if (!/^https?:\/\/[^\s]+\.[^\s]+/.test(url)) {
+    err.textContent = lang === "zh" ? "请填写有效的网站网址（以 https:// 开头）。" : "Please enter a valid website URL (starting with https://).";
+    err.style.display = "block"; return false;
+  }
+  if (!val("contact")) {
+    err.textContent = lang === "zh" ? "请填写 WhatsApp 号码或邮箱，报告要发到这里。" : "Please enter your WhatsApp number or email for the report.";
+    err.style.display = "block"; return false;
+  }
+  if (!document.getElementById("consent").checked) {
+    err.textContent = lang === "zh" ? "请先勾选同意公开页面审计。" : "Please tick the consent box first.";
+    err.style.display = "block"; return false;
+  }
+  return true;
+}
+function showOk(msg){ var ok = document.getElementById("ok"); ok.textContent = msg; ok.style.display = "block"; }
+
+document.getElementById("waBtn").addEventListener("click", function(){
+  if (!validate()) return;
+  var text = encodeURIComponent(buildMessage());
+  var link = RECEIVE_WHATSAPP ? "https://wa.me/" + RECEIVE_WHATSAPP + "?text=" + text
+                               : "https://wa.me/?text=" + text;
+  window.open(link, "_blank");
+  showOk(lang === "zh" ? "已打开 WhatsApp，确认发送即可。我们 24 小时内回复报告。" : "WhatsApp opened — just press send. Report within 24 hours.");
+});
+document.getElementById("mailBtn").addEventListener("click", function(){
+  if (!validate()) return;
+  var subject = encodeURIComponent("GrowthOS 免费审计申请 / Free audit request — " + val("url"));
+  var body = encodeURIComponent(buildMessage());
+  window.location.href = "mailto:" + RECEIVE_EMAIL + "?subject=" + subject + "&body=" + body;
+  showOk(lang === "zh" ? "已打开邮件应用，确认发送即可。" : "Email app opened — just press send.");
+});
+document.getElementById("copyBtn").addEventListener("click", function(){
+  if (!validate()) return;
+  var msg = buildMessage();
+  function done(){ showOk(lang === "zh" ? "已复制，粘贴到 WhatsApp 或邮件发给我们即可。" : "Copied — paste it into WhatsApp or email to send."); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(msg).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea"); ta.value = msg; document.body.appendChild(ta);
+    ta.select(); try { document.execCommand("copy"); } catch(e){}
+    document.body.removeChild(ta); done();
+  }
+});
+</script>
+</body>
+</html>
