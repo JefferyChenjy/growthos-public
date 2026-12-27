@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+- Polite crawler pacing with 429/503 backoff and Retry-After support;
+  rate-limited or timed-out destinations are no longer reported as
+  broken links.
+- Merchant-readable Markdown export: decoded text and summarized,
+  deduplicated evidence instead of raw observation dumps.
+
 ## 0.4.0 (unreleased)
 
 - Added an English and Chinese guided merchant review with four rounds,

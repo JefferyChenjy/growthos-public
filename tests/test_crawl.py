@@ -75,11 +75,12 @@ def test_policy(site):
             "/sitemap.xml": (200, "<urlset><url><loc>" + U + "ok</loc></url></urlset>"),
         }
     )
-    assert calls[:4] == [
+    assert calls[:5] == [
         ("/robots.txt", 0),
         ("/", 2),
         ("/llms.txt", 4),
-        ("/sitemap.xml", 8),
+        ("/llms.txt", 8),
+        ("/sitemap.xml", 12),
     ]
     assert list(c.pages) == [U, U + "ok"] and c.pages[U].fields["title"] == "Hello"
     assert not any(x == "/no" for x, _ in calls)
@@ -230,6 +231,7 @@ def test_failure_reasons(site):
         "/reset",
         "/tls",
         "/http",
+        "/http",
         "/ok",
     ]
     assert calls[-1][1] - calls[-2][1] >= 4
@@ -287,3 +289,125 @@ def test_compression_ratio_cap(site):
 
     c, _ = site({"/": (200, '<a href="/large">L</a>'), "/large": compressed})
     assert c.issues == [U + "large compressed response ratio exceeded"]
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_transient_response_recovers_with_pacing(site, status):
+    def slow(req, clock):
+        clock.sleep(1)
+        return httpx.Response(200, text="Recovered")
+
+    crawl, calls = site(
+        {
+            "/": (200, '<a href="/collections/all">Shop</a><a href="/next">More</a>'),
+            "/collections/all": [(status, "", {"Retry-After": "3"}), slow],
+            "/next": (200, "Next"),
+        }
+    )
+    assert [name for name, _ in calls[-3:]] == [
+        "/collections/all",
+        "/collections/all",
+        "/next",
+    ]
+    assert calls[-2][1] - calls[-3][1] >= 3
+    assert calls[-1][1] - calls[-2][1] >= 2
+    assert not crawl.issues
+    assert crawl.pages[U + "collections/all"].status == 200
+
+
+def test_persistent_throttle_stops_and_distinguishes_timeouts(site):
+    from growthos.report.build import build
+
+    c, calls = site(
+        {
+            "/": (
+                200,
+                "".join(
+                    f'<a href="/{x}">{x}</a>'
+                    for x in ("slow", "collections/all", "retry", "last")
+                ),
+            ),
+            "/slow": httpx.ReadTimeout("SECRET"),
+            "/collections/all": (429, "", {"Retry-After": "invalid"}),
+            "/retry": (429, ""),
+        }
+    )
+    assert [name for name, _ in calls[5:]] == [
+        "/collections/all",
+        "/collections/all",
+        "/retry",
+    ]
+    assert calls[6][1] - calls[5][1] >= 1 and calls[7][1] - calls[6][1] >= 2
+    report = build(c)
+    assert report.meta.mode.partial
+    reasons = report.meta.mode.partial_reasons
+    assert U + "slow page timeout" in reasons
+    assert U + "collections/all HTTP 429 rate-limited" in reasons
+    assert U + "last host stopped after HTTP 429/503 backoff" in reasons
+    assert not {"TECH-011", "TECH-003"} & {f.rule_id for f in report.findings}
+
+
+def test_retry_after_http_date_and_long_delay(site, monkeypatch):
+    from email.utils import formatdate
+
+    monkeypatch.setattr(Clock, "time", lambda self: self.t, raising=False)
+    c, calls = site(
+        {
+            "/": (200, '<a href="/shop">Shop</a><a href="/next">More</a>'),
+            "/shop": [
+                (503, "", {"Retry-After": formatdate(7, usegmt=True)}),
+                (429, "", {"Retry-After": "3600"}),
+            ],
+        }
+    )
+    assert calls[-1] == ("/shop", 7)
+    assert c.issues == [
+        U + "shop HTTP 429 rate-limited",
+        U + "next deferred by HTTP 429/503 backoff",
+    ]
+    assert c.duration < 120
+
+
+@pytest.mark.parametrize("status", [408, 429, 503, 504])
+def test_unavailable_destination_is_not_broken(site, status):
+    from growthos.report.build import build
+
+    c, calls = site(
+        {
+            "/": (200, '<a href="/unavailable">Shop</a><a href="/missing">Missing</a>'),
+            "/unavailable": (status, ""),
+            "/missing": (404, ""),
+        }
+    )
+    r = build(c)
+    broken = next(f for f in r.findings if f.rule_id == "TECH-011")
+    assert len(broken.evidence) == 1 and "/missing" in broken.evidence[0].observed
+    assert any(f"HTTP {status}" in reason for reason in r.meta.mode.partial_reasons)
+
+
+def test_retry_after_outlives_page_budget(site):
+    c, calls = site(
+        {
+            "/": (200, '<a href="/busy">Shop</a><a href="/later">More</a>'),
+            "/busy": (429, "", {"retry-after": "30"}),
+        }
+    )
+    assert calls[-1][0] == "/busy"
+    assert [path for path, _ in calls].count("/busy") == 1
+    assert c.issues == [
+        U + "busy HTTP 429 rate-limited",
+        U + "later deferred by HTTP 429/503 backoff",
+    ]
+    assert "timeout" not in c.limits
+
+
+def test_throttle_retry_does_not_reset_on_redirect(site):
+    c, calls = site(
+        {
+            "/": (200, '<a href="/busy">Shop</a>'),
+            "/busy": [(503, ""), (302, "", {"location": "/new"})],
+            "/new": (429, ""),
+        }
+    )
+    assert [path for path, _ in calls[4:]] == ["/busy", "/busy", "/new"]
+    assert c.issues == [U + "busy HTTP 429 rate-limited"]

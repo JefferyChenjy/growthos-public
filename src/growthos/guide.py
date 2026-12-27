@@ -5,7 +5,7 @@ from html import escape as h
 from pathlib import Path
 from . import store, wizard
 from .interview import Session, ROUNDS, QUESTIONS, STATES, blocks, sessions
-from .report.render import md, render_body
+from .report.render import coverage, md, summarize
 from .report.model import Report, MeasurementEvidence
 
 CSS = """
@@ -32,12 +32,16 @@ body{max-width:78rem;background:#f6f8f7}
 """
 
 
-def evidence(report: Report | None) -> dict[str, str]:
+def evidence(
+    report: Report | None, *, brief: bool = False, zh: bool = False
+) -> dict[str, str]:
     if not report:
         return {}
     data = {}
     for m in report.measurements:
         for i, row in enumerate(m.rows):
+            if brief:
+                row = " · ".join(f"{k} = {v}" for k, v in row.items())
             data[f"{m.measurement_id}[{i}]"] = (
                 f"{m.source} · {m.property} · {m.dataset} · {m.start_date} – {m.end_date} · {row}"
             )
@@ -46,15 +50,21 @@ def evidence(report: Report | None) -> dict[str, str]:
             ref = f"{e.measurement_id}[{e.row_index}]"
             data[e.evidence_id] = ref + " · " + data[ref]
         else:
-            data[e.evidence_id] = (
-                f"{e.evidence_grade} · {e.url} · {e.selector} · {e.observed}"
+            observation = summarize(e.observed, zh) if brief else e.observed
+            grade = (
+                {"inference": "推断", "measured": "实测"}.get(
+                    e.evidence_grade, e.evidence_grade
+                )
+                if zh
+                else e.evidence_grade
             )
+            data[e.evidence_id] = f"{grade} · {e.url} · {e.selector} · {observation}"
     return data
 
 
 def export(s: Session, report: Report | None, ext: str) -> str:
     content = blocks(s, report)
-    refs = evidence(report)
+    refs = evidence(report, brief=ext == "md", zh=s.lang == "zh" and ext == "md")
     if ext == "json":
         return json.dumps(
             dict(
@@ -67,29 +77,63 @@ def export(s: Session, report: Report | None, ext: str) -> str:
             indent=2,
         )
     t = s.t
-    lines = ["# GrowthOS"]
-    for b in content:
-        lines.extend(
-            [
-                "## " + b["title"] + " · " + t(STATES[b["state"]]),
-                t("Self-reported|自述"),
-            ]
-        )
-        lines.extend("- " + md(x) for x in b["answers"])
-        lines.append(t("Evidence and guidance|证据与建议"))
+    lines = ["# GrowthOS · " + t("Store review|商店分析"), md(s.answer(0))]
+    if report:
+        lines.append(report.meta.generated_at.isoformat())
+        if report.meta.mode.partial:
+            lines.append("## " + t("Partial review|本次检查不完整"))
+            lines.append(
+                t(
+                    "A timeout or rate limit does not prove a link is broken. Recheck later.|超时或限流不能证明链接失效，请稍后复查。"
+                )
+            )
+            lines.extend(
+                "- " + md(coverage(reason, s.lang == "zh"))
+                for reason in report.meta.mode.partial_reasons[:3]
+            )
+            if len(report.meta.mode.partial_reasons) > 3:
+                lines.append(t("See additional limits below.|更多检查限制见文末。"))
+    cited = {}
+    # Lead with the merchant's next steps. Keep each supporting observation once.
+    for b in [content[-1], *content[:-1]]:
+        lines.append("## " + b["title"] + " · " + t(STATES[b["state"]]))
+        if b["answers"]:
+            lines.append("**" + t("You said|您的自述") + "**")
+            lines.extend("- " + md(x) for x in b["answers"])
+        if b["rows"]:
+            lines.append("**" + t("Evidence and guidance|证据与建议") + "**")
         for row in b["rows"]:
             lines.append("### " + md(row["text"]))
             if "why" in row:
                 lines.append(md(row["why"]))
-            lines.extend("- " + md(x) for x in row.get("steps", []))
-            lines.extend(md(row[k]) for k in ("verification", "followup") if k in row)
-            lines.extend(
-                "- " + md(key).replace("&#45;", "-") + " · " + md(refs[key])
-                for key in row["ids"]
-            )
-        lines.append(md(b["note"]))
-    if report:
-        lines.append(render_body(report)[1])
+            for i, step in enumerate(row.get("steps", []), 1):
+                lines.append(f"{i}. " + md(step))
+            if "verification" in row:
+                lines.append(
+                    "**" + t("Verify|验证") + "** · " + md(row["verification"])
+                )
+            if "followup" in row:
+                lines.append(md(row["followup"]))
+            ids = row["ids"]
+            lines.append(t("Evidence|证据") + " · " + md(", ".join(ids)))
+            for key in ids:
+                cited[key] = refs[key]
+        if b["note"]:
+            lines.append(md(b["note"]))
+    if report and len(report.meta.mode.partial_reasons) > 3:
+        lines.append("## " + t("Additional limits|其他检查限制"))
+        lines.extend(
+            "- " + md(coverage(reason, s.lang == "zh"))
+            for reason in report.meta.mode.partial_reasons[3:]
+        )
+    if cited:
+        lines.append("## " + t("Evidence notes|证据摘要"))
+        lines.extend("- " + md(key) + " · " + md(value) for key, value in cited.items())
+    lines.append(
+        t(
+            "For full observations and audit limits, download JSON.|完整观察记录与检查限制请下载 JSON。"
+        )
+    )
     return "\n\n".join(lines)
 
 
@@ -102,6 +146,17 @@ def panel(s: Session, report: Report | None) -> str:
         out += f'<a href="{url}.md">Markdown</a> · <a href="{url}.json">JSON</a>'
     if s.report:
         out += f' · <a href="/reports/{s.report}">' + t("Full audit|完整报告") + "</a>"
+    if report and report.meta.mode.partial:
+        out += (
+            "<details><summary>"
+            + t("Partial review · Check coverage|本次检查不完整 · 查看原因")
+            + "</summary>"
+        )
+        out += "".join(
+            "<small>" + h(coverage(reason, s.lang == "zh")) + "</small>"
+            for reason in report.meta.mode.partial_reasons
+        )
+        out += "</details>"
     for index, b in enumerate(blocks(s, report)):
         status = b["state"]
         out += f'<section id="block-{index}"><span class="state {status}">{t(STATES[status])}</span><h2>{b["title"]}</h2>'

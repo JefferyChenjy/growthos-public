@@ -5,7 +5,7 @@ conversion findings into a prioritized plan. Inspect the observed page
 evidence, decide which changes to make, then rerun the audit to verify them.
 The CLI works locally without a model or Google account.
 
-**0.4.0 release candidate** · Python 3.11+ · Linux recommended.
+**0.4.1 release candidate** · Python 3.11+ · Linux recommended.
 Live Google integration and local model quality are **UNVERIFIED**.
 Windows distribution is blocked by a dependency license review.
 Static HTML can miss JavaScript-rendered content. Check partial crawl

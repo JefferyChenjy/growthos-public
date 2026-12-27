@@ -5,7 +5,7 @@ import json
 import ssl
 from urllib.parse import urlsplit
 from collections import defaultdict
-from .crawler.fetcher import Crawl
+from .crawler.fetcher import Crawl, TEMPORARY
 from .crawler.page import Page
 
 CATEGORIES = dict(
@@ -133,8 +133,10 @@ def observations(c: Crawl):
                 yield "TECH-005", p, "HTTP 404"
             if any(x != "allowed" for x in f["access"].values()):
                 yield "GEO-001", p, [f["target"], f["access"]]
-        if f["kind"] == "map" and (
-            f.get("invalid") or (p.status != 200 and not c.maps)
+        if (
+            f["kind"] == "map"
+            and p.status not in TEMPORARY
+            and (f.get("invalid") or (p.status != 200 and not c.maps))
         ):
             yield (
                 "TECH-006",
@@ -161,7 +163,7 @@ def observations(c: Crawl):
             < 30 * 86400
         ):
             yield "TECH-002", p, p.expiry
-        if p.status >= 400 and p.status != 429:
+        if p.status >= 400 and p.status not in TEMPORARY:
             yield "TECH-003", p, [p.status, sorted(incoming[p.url])]
             if p.url in c.entries:
                 yield "TECH-006", p, [c.entries[p.url], p.status]
@@ -180,7 +182,7 @@ def observations(c: Crawl):
             or (
                 target
                 and (
-                    target.status >= 400
+                    (target.status >= 400 and target.status not in TEMPORARY)
                     or "noindex"
                     in (
                         target.headers.get("x-robots-tag", "")
@@ -213,6 +215,8 @@ def observations(c: Crawl):
             {a["href"] for a in p.links if a["internal"]} & pages.keys()
         ):
             q = pages[dest]
+            if q.status in TEMPORARY:
+                continue
             if q.status >= 400 or len(q.chain) >= 3 or q.fields.get("loop"):
                 yield "TECH-011", p, [dest, q.status, q.chain]
         if p.depth and p.url in c.entries and not incoming[p.url]:

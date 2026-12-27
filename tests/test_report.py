@@ -53,3 +53,50 @@ def test_exact_link_evidence(site):
     data["findings"][0]["affected_urls"] = [U + "other"]
     with pytest.raises(ValueError):
         Report.model_validate(data)
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_readable_export(site, lang):
+    from growthos.guide import export
+    from growthos.interview import Session
+    import httpx
+
+    crawl, _ = site(
+        {
+            "/": (
+                200,
+                '<title>茶 &amp;amp; Gifts</title><a href="/slow">Wait</a><a href="/shop">Browse</a><a href="/missing">Order</a>',
+            ),
+            "/slow": httpx.ReadTimeout("SECRET"),
+            "/shop": (429, ""),
+            "/missing": (404, ""),
+        }
+    )
+    report = build(crawl)
+    session = Session(lang=lang, completed=4, answers={"0": "https://fixture.test/"})
+    body = export(session, report, "md")
+    full = render(report)[1]
+    for text in [body, full]:
+        assert "茶 & Gifts" in text
+        assert "e-0001" in text and "HTTP 429" in text
+        assert "&#" not in text and "&amp;" not in text
+        assert '"links":' not in text and '["https://' not in text
+        assert "SECRET" not in text
+    assert "HTTP 404" in full and "Rate limited" in full and "Page timed out" in full
+    assert ("页面超时" if lang == "zh" else "Page timed out") in body
+    assert ("证据摘要" if lang == "zh" else "Evidence notes") in body
+    assert "Findings by category" not in body
+    raw = json.loads(export(session, report, "json"))
+    assert raw["audit"] == report.model_dump(mode="json")
+    assert '"links":' in raw["evidence"]["e-0001"]
+
+
+def test_markdown_escapes_after_decoding():
+    from growthos.report.render import md, summarize
+
+    assert md("TECH-011 · Merchant&#39;s &amp; 顾客") == "TECH-011 · Merchant's & 顾客"
+    assert md("https://example.org/?x=1&notable=2").endswith("&notable=2")
+    hostile = md("&lt;script&gt;&#10;[click](javascript:bad) | **text**")
+    assert "<script>" not in hostile and "[click](" not in hostile and "\\|" in hostile
+    assert "\n" not in hostile
+    assert len(summarize(json.dumps(["a" * 500]))) <= 181

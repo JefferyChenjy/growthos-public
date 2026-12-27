@@ -15,7 +15,31 @@ from .page import Page, domain, join, parse
 from .robots import Policy
 
 ERRORS = (OSError, ValueError, httpx.HTTPError, httpx.InvalidURL, OverflowError)
+MIN_DELAY = 0.5
+HOST_FAILURE_LIMIT = 3
+TEMPORARY = {
+    408: "request timeout",
+    429: "rate-limited",
+    503: "temporarily unavailable",
+    504: "gateway timeout",
+}
 BOTS = ("GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended")
+
+
+def retry_delay(header: str, clock) -> float:
+    """Never shorten a server delay to fit the remaining budget."""
+    value = header.strip()
+    if not value:
+        return 0
+    if value.isascii() and value.isdecimal():
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        return max(0, when.timestamp() - getattr(clock, "time", time.time)())
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 0
 
 
 def is_tls(error: Exception) -> bool:
@@ -99,7 +123,7 @@ class Crawl:
             begin = self.clock.monotonic()
             if begin >= deadline:
                 raise TimeoutError("page timeout")
-            self.ready[url.host] = begin + self.delay.get(url.host, 0.5)
+            self.ready[url.host] = begin + self.delay.get(url.host, MIN_DELAY)
             req.extensions["timeout"] = httpx.Timeout(deadline - begin).as_dict()
             r = client.send(req, stream=True)
             try:
@@ -175,12 +199,29 @@ class Crawl:
             raise TimeoutError("page timeout")
         return response
 
+    def _defer(self, host: str, response: httpx.Response) -> None:
+        failures = self.backoff.get(host, 0) + 1
+        self.backoff[host] = failures
+        self.delay[host] = max(1, self.delay.get(host, MIN_DELAY))
+        pause = max(
+            self.delay[host],
+            2 ** (failures - 1),
+            retry_delay(response.headers.get("retry-after", ""), self.clock),
+        )
+        self.ready[host] = (
+            float("inf")
+            if failures >= HOST_FAILURE_LIMIT
+            else self.clock.monotonic() + pause
+        )
+
     def request(self, url: httpx.URL, budget: FetchBudget) -> tuple[Page, bytes]:
         host = url.host
         deadline = budget.deadline
         while True:
             now = self.clock.monotonic()
             wait = max(0, self.ready.get(host, 0) - now)
+            if now + wait >= deadline and self.backoff.get(host):
+                raise PermissionError("deferred by HTTP 429/503 backoff")
             if now + wait >= deadline:
                 if now + wait >= self.end:
                     self.limits.add("timeout")
@@ -188,7 +229,6 @@ class Crawl:
             self.clock.sleep(wait)
             try:
                 r, body, expiry, begin = self._timed_exchange(url, deadline)
-                break
             except (
                 httpx.ConnectError,
                 ConnectionResetError,
@@ -197,26 +237,17 @@ class Crawl:
                 if budget.retried or is_tls(exc):
                     raise
                 budget.retried = True
-        if r.status_code in (429, 503):
-            retry = r.headers.get("retry-after", "0")
-            try:
-                delay = (
-                    int(retry)
-                    if retry.isdecimal()
-                    else parsedate_to_datetime(retry).timestamp() - self.clock.time()
-                )
-            except (ValueError, TypeError, OverflowError):
-                delay = 1
-            failures = self.backoff.get(host, 0) + 1
-            self.backoff[host] = failures
-            self.ready[host] = max(
-                self.ready[host],
-                self.clock.monotonic() + max(2 ** (failures - 1), delay),
-            )
-            if failures >= 3:
-                self.ready[host] = float("inf")
-        else:
-            self.backoff.pop(host, None)
+                continue
+            # Space completed responses as well as request starts, including
+            # redirects, resource discovery and retries on this host.
+            self.ready[host] = self.clock.monotonic() + self.delay.get(host, MIN_DELAY)
+            if r.status_code not in (429, 503):
+                self.backoff.pop(host, None)
+                break
+            self._defer(host, r)
+            if budget.retried or self.ready[host] >= deadline:
+                break
+            budget.retried = True
         data = bytes(body[:5000000])
         p = Page(
             url=str(url),
@@ -258,7 +289,7 @@ class Crawl:
             policy = Policy(raw)
             self.policies[origin] = policy
             self.delay[url.host] = max(
-                self.delay.get(url.host, 0.5), policy.delay(self.bot)
+                self.delay.get(url.host, MIN_DELAY), policy.delay(self.bot)
             )
             self.ready[url.host] = self.clock.monotonic() + self.delay[url.host]
             p.fields.update(
@@ -279,8 +310,10 @@ class Crawl:
     ) -> tuple[Page, bytes]:
         if budget is None:
             now = self.clock.monotonic()
-            if self.backoff.get(url.host, 0) >= 3:
+            if self.backoff.get(url.host, 0) >= HOST_FAILURE_LIMIT:
                 raise PermissionError("host stopped after HTTP 429/503 backoff")
+            if self.backoff.get(url.host) and self.ready[url.host] >= self.end:
+                raise PermissionError("deferred by HTTP 429/503 backoff")
             if max(now, self.ready.get(url.host, 0)) >= self.end:
                 self.limits.add("timeout")
                 raise TimeoutError("audit budget")
@@ -347,6 +380,8 @@ class Crawl:
             except ERRORS as e:
                 self.issues.append(f"{u} {e}")
                 continue
+            if p.status in TEMPORARY:
+                self.issues.append(f"{u} HTTP {p.status} {TEMPORARY[p.status]}")
             self.resources.append(p)
             if u.path == "/llms.txt":
                 p.fields.update(
@@ -396,6 +431,10 @@ class Crawl:
             try:
                 p, data = self.fetch(httpx.URL(u), start=not self.pages)
                 if not self.pages and (p.status >= 400 or p.fields.get("loop")):
+                    if p.status in TEMPORARY:
+                        raise PermissionError(
+                            f"start HTTP {p.status} {TEMPORARY[p.status]}"
+                        )
                     raise PermissionError(f"start status {p.status} or redirect loop")
             except ERRORS as e:
                 if not self.pages:
@@ -403,7 +442,8 @@ class Crawl:
                 self.issues.append(f"{u} {e}")
                 continue
             if p.status >= 400:
-                self.issues.append(f"{u} HTTP {p.status}")
+                reason = TEMPORARY.get(p.status, "")
+                self.issues.append(f"{u} HTTP {p.status} {reason}".rstrip())
             p.depth = d
             self.pages[u] = p
             if p.truncated:

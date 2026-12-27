@@ -1,4 +1,5 @@
-from html import escape
+import json
+from html import escape, unescape
 import re
 from .model import MeasurementEvidence, Report
 
@@ -9,9 +10,114 @@ h3{color:#07584c}summary{cursor:pointer;color:#13548b}article{border-left:4px so
 
 
 def md(text: str) -> str:
-    return re.sub(
-        r"([^\w .,:/])", lambda m: f"&#{ord(m[0])};", " ".join(text.splitlines())
+    """Decode complete entities only, then escape untrusted Markdown syntax."""
+    text = re.sub(
+        r"&(?:#[0-9]+|#[xX][a-fA-F0-9]+|[A-Za-z][A-Za-z0-9]*);",
+        lambda m: unescape(m[0]),
+        text,
     )
+    text = " ".join(text.splitlines()).strip()
+    text = re.sub(r"([\\`*\[\]<>|~])", r"\\\1", text)
+    return re.sub(r"^([#+=-])", r"\\\1", text)
+
+
+def summarize(observed: str, zh: bool = False) -> str:
+    """Produce a bounded excerpt without changing the stored observation."""
+
+    def describe(value, depth=0):
+        if value is None or value == "":
+            return ""
+        if isinstance(value, (list, dict)) and depth >= 3:
+            return "…"
+        if isinstance(value, dict):
+            if "links" in value and "title" in value:
+                title = value["title"] or ("无标题" if zh else "No title")
+                return str(title) + (
+                    " · " + str(value["lang"]) if value.get("lang") else ""
+                )
+            parts = [
+                f"{k} · {describe(v, depth + 1)}" for k, v in list(value.items())[:3]
+            ]
+        elif isinstance(value, list):
+            if (
+                len(value) == 3
+                and isinstance(value[0], str)
+                and isinstance(value[1], int)
+                and isinstance(value[2], list)
+            ):
+                return f"{value[0]} · HTTP {value[1]}"
+            if (
+                len(value) == 4
+                and isinstance(value[0], str)
+                and isinstance(value[1], int)
+                and isinstance(value[2], list)
+                and len(value[2]) == 2
+                and isinstance(value[3], list)
+            ):
+                low, high = value[2]
+                length = (
+                    f"{value[1]} 字符，参考范围 {low}–{high}"
+                    if zh
+                    else f"{value[1]} characters, suggested range {low}–{high}"
+                )
+                if value[3]:
+                    length += (" · 重复页面 " if zh else " · Duplicate on ") + str(
+                        value[3][0]
+                    )
+                return length + (" · " + value[0] if value[0] else "")
+            parts = [describe(v, depth + 1) for v in value[:3]]
+        else:
+            return str(value)
+        if len(value) > 3:
+            parts.append("…")
+        return " · ".join(x for x in parts if x)
+
+    try:
+        value = json.loads(observed) if observed.startswith(("[", "{")) else observed
+        text = describe(value)
+    except (ValueError, RecursionError):
+        text = observed
+    text = " ".join(text.split()) or ("未检测到" if zh else "Not detected")
+    return text[:180] + "…" if len(text) > 180 else text
+
+
+def coverage(reason: str, zh: bool = False) -> str:
+    """Translate common crawl limitations while retaining the affected URL."""
+    labels = {
+        "HTTP 429 rate-limited": ("Rate limited (HTTP 429)", "访问受限（HTTP 429）"),
+        "HTTP 503 temporarily unavailable": (
+            "Temporarily unavailable (HTTP 503)",
+            "服务暂不可用（HTTP 503）",
+        ),
+        "HTTP 408 request timeout": (
+            "Request timeout (HTTP 408)",
+            "请求超时（HTTP 408）",
+        ),
+        "HTTP 504 gateway timeout": (
+            "Gateway timeout (HTTP 504)",
+            "网关超时（HTTP 504）",
+        ),
+        "page timeout": ("Page timed out", "页面超时"),
+        "audit budget": ("Audit time exhausted", "检查时间用尽"),
+        "host stopped after HTTP 429/503 backoff": (
+            "Host paused after repeated HTTP 429/503",
+            "多次收到 HTTP 429/503，已暂停访问",
+        ),
+        "deferred by HTTP 429/503 backoff": (
+            "Deferred during HTTP 429/503 backoff",
+            "等待 HTTP 429/503 冷却，未访问",
+        ),
+    }
+    for suffix, pair in labels.items():
+        if reason.endswith(" " + suffix):
+            return pair[zh] + " · " + reason.removesuffix(" " + suffix)
+    if zh:
+        return {
+            "timeout": "检查时间用尽",
+            "max_pages": "达到页面上限",
+            "max_depth": "达到深度上限",
+        }.get(reason, reason)
+    return reason.replace("_", " ") if " " not in reason else reason
 
 
 def render(report: Report) -> tuple[str, str]:
@@ -62,7 +168,14 @@ def render_body(report: Report) -> tuple[str, str]:
         + next(iter(report.limitations), "")
     )
     if mode.partial:
-        block("Partial audit. " + " · ".join(mode.partial_reasons))
+        block("Partial audit. Review coverage before acting.", "h2")
+        block(
+            "Timeouts and rate limits do not establish broken links. Check those URLs again later."
+        )
+        for reason in mode.partial_reasons[:3]:
+            block(coverage(reason))
+        if len(mode.partial_reasons) > 3:
+            block("Additional coverage limits are listed under Method and limits.")
     block("Fix these first", "h2")
     for a in report.action_plan[:5]:
         block(f"{a.priority_rank}. {a.title}")
@@ -98,15 +211,26 @@ def render_body(report: Report) -> tuple[str, str]:
             f"{m.property} · {m.dataset} · {m.start_date} to {m.end_date} · measured · {values}"
         )
 
-    def details(items):
+    def details(items, *, references=False):
         html.append("<details><summary>View evidence</summary>")
+        ids = []
         for e in items:
+            ids.append(e.evidence_id)
             if isinstance(e, MeasurementEvidence):
-                block(citation(e))
-                continue
-            block(
-                f"{e.evidence_id} · {e.url} · {e.selector} · Observed {e.observed} · Expected {e.expected} · {e.evidence_grade} · {e.fetched_at.isoformat()}"
-            )
+                full = citation(e)
+            else:
+                full = f"{e.evidence_id} · {e.url} · {e.selector} · Observed {e.observed} · Expected {e.expected} · {e.evidence_grade} · {e.fetched_at.isoformat()}"
+                if not references:
+                    lines.append(
+                        "- "
+                        + md(
+                            f"{e.evidence_id} · {e.url} · {e.evidence_grade} · {summarize(e.observed)}"
+                        )
+                    )
+            html.append(f"<p>{escape(full)}</p>")
+        if references:
+            lines.append("Evidence · " + md(", ".join(ids)))
+        lines.append("")
         html.append("</details>")
 
     details(report.page_evidence)
@@ -128,7 +252,7 @@ def render_body(report: Report) -> tuple[str, str]:
         for step in a.steps:
             block(step)
         block("How to check · " + a.verification)
-        details(index[i] for i in a.evidence_ids)
+        details((index[i] for i in a.evidence_ids), references=True)
         html.append("</article>")
     if report.measurements:
         block("Data findings", "h2")
@@ -194,8 +318,12 @@ def render_body(report: Report) -> tuple[str, str]:
     block(
         f"Robots policy respected · {mode.respect_robots} · Page limit {m.crawl.max_pages} · Depth limit {m.crawl.max_depth}"
     )
+    for reason in mode.partial_reasons[3:]:
+        block(coverage(reason))
+    partial = set(mode.partial_reasons)
     for line in report.limitations:
-        block(line)
+        if line not in partial:
+            block(line)
     for item in report.measurements:
         block(f"{item.source.upper()} · {item.dataset} · measured", "h2")
         block(
