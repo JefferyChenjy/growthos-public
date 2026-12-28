@@ -85,21 +85,17 @@ textarea{resize:vertical;min-height:64px}
       <option value="Don't know what works / 不知道什么有效" data-zh="不知道什么有效" data-en="Don't know what works"></option>
     </select>
 
-    <label for="contact" data-zh="6. 报告发到哪里？（WhatsApp 号码或邮箱）*" data-en="6. Where should we send the report? (WhatsApp or email) *"></label>
-    <input type="text" id="contact" placeholder="+65 .... / you@email.com" autocomplete="email">
-
     <label for="note" data-zh="补充说明（可选）" data-en="Anything else? (optional)"></label>
     <textarea id="note"></textarea>
 
     <div class="consent">
       <input type="checkbox" id="consent">
-      <span data-zh="我同意 GrowthOS 检查我网站的公开页面，并通过我填写的联系方式把报告发给我。我明白审计只看公开页面，不需要也不应提供任何账号密码。" data-en="I agree that GrowthOS may review my website's public pages and send the report to my contact above. I understand the audit only uses public pages and no account passwords are needed or should be shared."></span>
+      <span data-zh="我同意 GrowthOS 检查我网站的公开页面，并把报告回复到我发送申请的邮箱。我明白审计只看公开页面，不需要也不应提供任何账号密码。" data-en="I agree that GrowthOS may review my website's public pages and reply with the report to the email I send from. I understand the audit only uses public pages and no account passwords are needed or should be shared."></span>
     </div>
 
     <div class="err" id="err"></div>
     <div class="ok" id="ok"></div>
 
-    <button class="btn btn-wa" id="waBtn" type="button" data-zh="用 WhatsApp 发送申请" data-en="Send request via WhatsApp"></button>
     <button class="btn btn-mail" id="mailBtn" type="button" data-zh="用邮件发送申请" data-en="Send request via email"></button>
     <button class="btn btn-copy" id="copyBtn" type="button" data-zh="复制申请内容" data-en="Copy request text"></button>
   </div>
@@ -116,7 +112,7 @@ textarea{resize:vertical;min-height:64px}
 <script>
 // TODO(Founder): set your receiving WhatsApp number (intl format, digits only) and email.
 var RECEIVE_WHATSAPP = ""; // e.g. "6591234567"
-var RECEIVE_EMAIL = "tanjeffery1981@gmail.com";    // e.g. "you@example.com"
+var RECEIVE_EMAIL = "moomoo3@muse.ai";    // e.g. "you@example.com"
 
 var lang = (navigator.language || "zh").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
 function applyLang(){
@@ -136,7 +132,6 @@ function buildMessage(){
     "客户 Who buys: " + val("who"),
     "目标 Goal: " + val("goal"),
     "最难 Hardest: " + val("hard"),
-    "联系 Contact: " + val("contact")
   ];
   if (val("note")) lines.push("补充 Note: " + val("note"));
   lines.push("同意公开页面审计 / Consent: Yes");
@@ -150,10 +145,6 @@ function validate(){
     err.textContent = lang === "zh" ? "请填写有效的网站网址（以 https:// 开头）。" : "Please enter a valid website URL (starting with https://).";
     err.style.display = "block"; return false;
   }
-  if (!val("contact")) {
-    err.textContent = lang === "zh" ? "请填写 WhatsApp 号码或邮箱，报告要发到这里。" : "Please enter your WhatsApp number or email for the report.";
-    err.style.display = "block"; return false;
-  }
   if (!document.getElementById("consent").checked) {
     err.textContent = lang === "zh" ? "请先勾选同意公开页面审计。" : "Please tick the consent box first.";
     err.style.display = "block"; return false;
@@ -162,14 +153,6 @@ function validate(){
 }
 function showOk(msg){ var ok = document.getElementById("ok"); ok.textContent = msg; ok.style.display = "block"; }
 
-document.getElementById("waBtn").addEventListener("click", function(){
-  if (!validate()) return;
-  var text = encodeURIComponent(buildMessage());
-  var link = RECEIVE_WHATSAPP ? "https://wa.me/" + RECEIVE_WHATSAPP + "?text=" + text
-                               : "https://wa.me/?text=" + text;
-  window.open(link, "_blank");
-  showOk(lang === "zh" ? "已打开 WhatsApp，确认发送即可。我们 24 小时内回复报告。" : "WhatsApp opened — just press send. Report within 24 hours.");
-});
 document.getElementById("mailBtn").addEventListener("click", function(){
   if (!validate()) return;
   var subject = encodeURIComponent("GrowthOS 免费审计申请 / Free audit request — " + val("url"));
@@ -180,7 +163,7 @@ document.getElementById("mailBtn").addEventListener("click", function(){
 document.getElementById("copyBtn").addEventListener("click", function(){
   if (!validate()) return;
   var msg = buildMessage();
-  function done(){ showOk(lang === "zh" ? "已复制，粘贴到 WhatsApp 或邮件发给我们即可。" : "Copied — paste it into WhatsApp or email to send."); }
+  function done(){ showOk(lang === "zh" ? "已复制，粘贴到邮件发到 moomoo3@muse.ai 即可。" : "Copied — paste it into an email to moomoo3@muse.ai."); }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(msg).then(done, function(){ fallback(); });
   } else fallback();
