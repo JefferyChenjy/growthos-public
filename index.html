@@ -38,9 +38,9 @@ textarea{resize:vertical;min-height:64px}
   <div class="top"><div class="logo">Growth<span>OS</span></div><button class="lang" id="langBtn" type="button">English</button></div>
   <div class="hero">
     <h1 data-zh="你的每周 AI 增长顾问，用真实数据说话" data-en="Your weekly AI growth advisor, backed by real data"></h1>
-    <p data-zh="免费申请一次真实网站审计：我们人工运行 GrowthOS 检查你的网站，24 小时内把报告发给你——先做哪 3 件事，每条都带证据，不编数字。" data-en="Request a free real website audit: we run GrowthOS on your site manually and send your report within 24 hours — the top 3 actions to take, each backed by evidence, no fabricated numbers."></p>
+    <p data-zh="免费申请一次真实网站审计：我们人工运行 GrowthOS 检查你的网站，接受申请后 24 小时内把报告发给你（名额有限）——先做哪 3 件事，每条都带证据，不编数字。" data-en="Request a free real website audit: we run GrowthOS on your site manually and send your report within 24 hours of acceptance (limited slots) — the top 3 actions to take, each backed by evidence, no fabricated numbers."></p>
     <div class="badges">
-      <span class="badge" data-zh="✓ 24 小时内交付" data-en="✓ Delivered within 24h"></span>
+      <span class="badge" data-zh="✓ 接受后 24 小时内交付" data-en="✓ Within 24h of acceptance"></span>
       <span class="badge" data-zh="✓ 只看公开页面" data-en="✓ Public pages only"></span>
       <span class="badge" data-zh="✓ 不需要任何密码" data-en="✓ No passwords needed"></span>
       <span class="badge" data-zh="✓ 开源 · 本地优先" data-en="✓ Open source · Local-first"></span>
@@ -158,7 +158,7 @@ document.getElementById("mailBtn").addEventListener("click", function(){
   var subject = encodeURIComponent("GrowthOS 免费审计申请 / Free audit request — " + val("url"));
   var body = encodeURIComponent(buildMessage());
   window.location.href = "mailto:" + RECEIVE_EMAIL + "?subject=" + subject + "&body=" + body;
-  showOk(lang === "zh" ? "已打开邮件应用，确认发送即可。" : "Email app opened — just press send.");
+  showOk(lang === "zh" ? "如果邮件应用打开了，请确认发送；如果没有打开，请用下面的复制按钮，把内容发到 moomoo3@muse.ai。" : "If your email app opened, press send there. If nothing opened, use Copy below and email it to moomoo3@muse.ai.");
 });
 document.getElementById("copyBtn").addEventListener("click", function(){
   if (!validate()) return;
@@ -169,8 +169,8 @@ document.getElementById("copyBtn").addEventListener("click", function(){
   } else fallback();
   function fallback(){
     var ta = document.createElement("textarea"); ta.value = msg; document.body.appendChild(ta);
-    ta.select(); try { document.execCommand("copy"); } catch(e){}
-    document.body.removeChild(ta); done();
+    ta.select(); var okCopy=false; try { okCopy=document.execCommand("copy"); } catch(e){}
+    document.body.removeChild(ta); if(okCopy) done(); else showOk(lang==="zh"?"复制失败，请手动选中申请内容复制，或直接发邮件到 moomoo3@muse.ai。":"Copy failed — please copy the text manually or email moomoo3@muse.ai directly.");
   }
 });
 </script>
